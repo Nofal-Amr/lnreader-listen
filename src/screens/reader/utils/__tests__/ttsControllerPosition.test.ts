@@ -160,6 +160,7 @@ describe('floating TTS button position in the reader page', () => {
 
     return {
       window,
+      posted,
       settle,
       position: () => ({
         left: controller.style.left,
@@ -187,6 +188,18 @@ describe('floating TTS button position in the reader page', () => {
       touch,
     };
   };
+
+  it('opens rules and timer through separate reader messages', async () => {
+    const page = await loadPage();
+    await page.toggle();
+    page.window.document.querySelector('.tts-rules').click();
+    page.window.document.querySelector('#TTS-SleepTimer').click();
+    expect(
+      page.posted.filter(message =>
+        ['tts-rules', 'tts-sleep-timer', 'tts'].includes(message.type),
+      ),
+    ).toEqual([{ type: 'tts-rules' }, { type: 'tts-sleep-timer' }]);
+  });
 
   it('hides the floating controls and footer in OLED mode, then restores them on reveal', async () => {
     const page = await loadPage();

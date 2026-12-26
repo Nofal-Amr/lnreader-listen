@@ -1,19 +1,24 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Chip, TextInput } from 'react-native-paper';
-import { SLEEP_MINUTE_PRESETS } from '@services/listen/useSleepTimer';
+import {
+  formatSleepTimer,
+  SLEEP_MINUTE_PRESETS,
+} from '@services/listen/useSleepTimer';
 
 import { Dialog } from '@components/Dialog';
 import { useTheme } from '@hooks/persisted/useTheme';
 import { getString } from '@i18n/translations';
 import type { TtsSleepTimer, TtsSleepTimerState } from '@modules/nitro-tts';
 
+type TimerResult = void | boolean | Promise<void | boolean>;
+
 type Props = {
   autoPageAdvance: boolean;
-  onCancel(): void;
+  onCancel(): TimerResult;
   onDismiss(): void;
-  onStart(config: TtsSleepTimer): void;
-  onExtend?(minutes: number): void;
+  onStart(config: TtsSleepTimer): TimerResult;
+  onExtend?(minutes: number): TimerResult;
   shakeToExtend?: boolean;
   timer: TtsSleepTimerState;
   visible: boolean;
@@ -36,9 +41,34 @@ const TtsSleepTimerDialog = ({
   const [chapters, setChapters] = useState('1');
   const [validation, setValidation] = useState('');
 
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const dismiss = () => {
+    if (busyRef.current) return;
     setValidation('');
     onDismiss();
+  };
+
+  const execute = (command: () => TimerResult) => {
+    if (busyRef.current) return;
+    const finish = (success: void | boolean) => {
+      busyRef.current = false;
+      setBusy(false);
+      if (success !== false) dismiss();
+      else setValidation('Sleep timer unavailable. Please try again.');
+    };
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const result = command();
+      if (result && typeof result !== 'boolean') {
+        void result.then(finish, () => finish(false));
+      } else {
+        finish(result);
+      }
+    } catch {
+      finish(false);
+    }
   };
 
   const start = () => {
@@ -58,7 +88,9 @@ const TtsSleepTimerDialog = ({
         setValidation(getString('readerScreen.ttsSleepTimer.invalidDuration'));
         return;
       }
-      onStart({ mode: 'minutes', value: totalMinutes, shakeToExtend });
+      execute(() =>
+        onStart({ mode: 'minutes', value: totalMinutes, shakeToExtend }),
+      );
     } else {
       const parsedChapters = Number(chapters);
       if (
@@ -69,15 +101,13 @@ const TtsSleepTimerDialog = ({
         setValidation(getString('readerScreen.ttsSleepTimer.invalidChapters'));
         return;
       }
-      onStart({ mode: 'chapters', value: parsedChapters, shakeToExtend });
+      execute(() =>
+        onStart({ mode: 'chapters', value: parsedChapters, shakeToExtend }),
+      );
     }
-    dismiss();
   };
 
-  const cancel = () => {
-    onCancel();
-    dismiss();
-  };
+  const cancel = () => execute(onCancel);
 
   return (
     <Dialog.Root visible={visible} onDismiss={dismiss}>
@@ -87,131 +117,141 @@ const TtsSleepTimerDialog = ({
         </Dialog.Title>
       </Dialog.Header>
       <Dialog.Content>
-        <View style={styles.presets}>
-          {SLEEP_MINUTE_PRESETS.map(value => (
-            <Chip
-              key={value}
-              onPress={() => {
-                onStart({ mode: 'minutes', value, shakeToExtend });
-                dismiss();
-              }}
-            >
-              {value} min
-            </Chip>
-          ))}
-          <Chip
-            onPress={() => {
-              onStart({ mode: 'endOfChapter', value: 1, shakeToExtend });
-              dismiss();
-            }}
-          >
-            End of chapter
-          </Chip>
-        </View>
-        {timer.active && timer.mode === 'minutes' && onExtend ? (
+        <ScrollView keyboardShouldPersistTaps="handled">
+          <Text style={[styles.hint, { color: theme.onSurfaceVariant }]}>
+            {formatSleepTimer(timer)}
+          </Text>
+          <Text style={[styles.hint, { color: theme.onSurfaceVariant }]}>
+            {timer.active ? 'Replace timer' : 'Stop after'}
+          </Text>
           <View style={styles.presets}>
-            {[5, 10].map(value => (
+            {SLEEP_MINUTE_PRESETS.map(value => (
               <Chip
                 key={value}
-                onPress={() => {
-                  onExtend(value);
-                  dismiss();
-                }}
+                disabled={busy}
+                onPress={() =>
+                  execute(() =>
+                    onStart({ mode: 'minutes', value, shakeToExtend }),
+                  )
+                }
               >
-                +{value} min
+                {value} min
               </Chip>
             ))}
+            <Chip
+              disabled={busy}
+              onPress={() =>
+                execute(() =>
+                  onStart({ mode: 'endOfChapter', value: 1, shakeToExtend }),
+                )
+              }
+            >
+              End of chapter
+            </Chip>
           </View>
-        ) : null}
-        <View style={styles.modeRow}>
-          {(['duration', 'chapters'] as const).map(nextMode => {
-            const selected = mode === nextMode;
-            return (
-              <Pressable
-                key={nextMode}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  setMode(nextMode);
-                  setValidation('');
-                }}
-                style={[
-                  styles.modeButton,
-                  {
-                    backgroundColor: selected
-                      ? theme.primaryContainer
-                      : theme.surfaceVariant,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: selected
-                      ? theme.onPrimaryContainer
-                      : theme.onSurfaceVariant,
-                  }}
+          {timer.active && timer.mode === 'minutes' && onExtend ? (
+            <View style={styles.presets}>
+              {[5, 10].map(value => (
+                <Chip
+                  key={value}
+                  disabled={busy}
+                  onPress={() => execute(() => onExtend(value))}
                 >
-                  {getString(
-                    nextMode === 'duration'
-                      ? 'readerScreen.ttsSleepTimer.duration'
-                      : 'readerScreen.ttsSleepTimer.chapters',
-                  )}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {mode === 'duration' ? (
-          <View style={styles.inputRow}>
-            <TextInput
-              label={getString('readerScreen.ttsSleepTimer.hours')}
-              value={hours}
-              onChangeText={setHours}
-              keyboardType="number-pad"
-              mode="outlined"
-              style={styles.input}
-            />
-            <TextInput
-              label={getString('readerScreen.ttsSleepTimer.minutes')}
-              value={minutes}
-              onChangeText={setMinutes}
-              keyboardType="number-pad"
-              mode="outlined"
-              style={styles.input}
-            />
+                  +{value} min
+                </Chip>
+              ))}
+            </View>
+          ) : null}
+          <View style={styles.modeRow}>
+            {(['duration', 'chapters'] as const).map(nextMode => {
+              const selected = mode === nextMode;
+              return (
+                <Pressable
+                  key={nextMode}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setMode(nextMode);
+                    setValidation('');
+                  }}
+                  style={[
+                    styles.modeButton,
+                    {
+                      backgroundColor: selected
+                        ? theme.primaryContainer
+                        : theme.surfaceVariant,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: selected
+                        ? theme.onPrimaryContainer
+                        : theme.onSurfaceVariant,
+                    }}
+                  >
+                    {getString(
+                      nextMode === 'duration'
+                        ? 'readerScreen.ttsSleepTimer.duration'
+                        : 'readerScreen.ttsSleepTimer.chapters',
+                    )}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
-        ) : (
-          <>
-            <TextInput
-              label={getString('readerScreen.ttsSleepTimer.chapterCount')}
-              value={chapters}
-              onChangeText={setChapters}
-              keyboardType="number-pad"
-              mode="outlined"
-            />
-            {!autoPageAdvance ? (
-              <Text style={[styles.hint, { color: theme.onSurfaceVariant }]}>
-                {getString('readerScreen.ttsSleepTimer.autoAdvanceRequired')}
-              </Text>
-            ) : null}
-          </>
-        )}
-        {validation ? (
-          <Text style={[styles.error, { color: theme.error }]}>
-            {validation}
-          </Text>
-        ) : null}
+          {mode === 'duration' ? (
+            <View style={styles.inputRow}>
+              <TextInput
+                label={getString('readerScreen.ttsSleepTimer.hours')}
+                value={hours}
+                onChangeText={setHours}
+                keyboardType="number-pad"
+                mode="outlined"
+                style={styles.input}
+              />
+              <TextInput
+                label={getString('readerScreen.ttsSleepTimer.minutes')}
+                value={minutes}
+                onChangeText={setMinutes}
+                keyboardType="number-pad"
+                mode="outlined"
+                style={styles.input}
+              />
+            </View>
+          ) : (
+            <>
+              <TextInput
+                label={getString('readerScreen.ttsSleepTimer.chapterCount')}
+                value={chapters}
+                onChangeText={setChapters}
+                keyboardType="number-pad"
+                mode="outlined"
+              />
+              {!autoPageAdvance ? (
+                <Text style={[styles.hint, { color: theme.onSurfaceVariant }]}>
+                  {getString('readerScreen.ttsSleepTimer.autoAdvanceRequired')}
+                </Text>
+              ) : null}
+            </>
+          )}
+          {validation ? (
+            <Text style={[styles.error, { color: theme.error }]}>
+              {validation}
+            </Text>
+          ) : null}
+        </ScrollView>
       </Dialog.Content>
       <Dialog.Actions>
         {timer.active ? (
-          <Dialog.Action onPress={cancel}>
+          <Dialog.Action disabled={busy} onPress={cancel}>
             {getString('readerScreen.ttsSleepTimer.cancelTimer')}
           </Dialog.Action>
         ) : null}
-        <Dialog.Action onPress={dismiss}>
+        <Dialog.Action disabled={busy} onPress={dismiss}>
           {getString('common.cancel')}
         </Dialog.Action>
-        <Dialog.Action onPress={start}>
+        <Dialog.Action disabled={busy} onPress={start}>
           {getString('readerScreen.ttsSleepTimer.start')}
         </Dialog.Action>
       </Dialog.Actions>

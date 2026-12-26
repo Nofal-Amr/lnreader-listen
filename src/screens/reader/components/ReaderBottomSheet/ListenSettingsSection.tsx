@@ -401,6 +401,17 @@ const ListenSettingsSection: React.FC<Props> = ({
         }
         theme={theme}
       />
+      {sleep.state.active && sleep.state.mode === 'minutes' ? (
+        <ChipRow
+          label="Extend timer"
+          options={[5, 10]}
+          format={m => `+${m} min`}
+          onSelect={value => {
+            void sleep.extend(value, current.shakeToExtend !== false);
+          }}
+          theme={theme}
+        />
+      ) : null}
       {sleep.state.active ? (
         <List.Item
           title="Cancel sleep timer"

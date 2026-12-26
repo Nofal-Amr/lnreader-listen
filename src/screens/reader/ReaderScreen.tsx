@@ -172,6 +172,10 @@ export const ChapterContent = ({
    */
   const [readerSheetMounted, setReaderSheetMounted] = useState(false);
   const pendingSheetPresentRef = useRef(false);
+  const [sheetRequest, setSheetRequest] = useState({
+    tab: 'readerTab' as 'readerTab' | 'rulesTab',
+    serial: 0,
+  });
 
   const setSearchText = useCallback((text: string) => {
     searchTextRef.current = text;
@@ -187,21 +191,26 @@ export const ChapterContent = ({
     resetSearchResult();
   }, [resetSearchResult, setSearchText]);
 
-  const openReaderSheet = useCallback(() => {
-    if (readerSheetMounted) {
-      readerSheetRef.current?.present();
-      return;
-    }
+  const requestReaderSheet = useCallback((tab: 'readerTab' | 'rulesTab') => {
     pendingSheetPresentRef.current = true;
+    setSheetRequest(previous => ({ tab, serial: previous.serial + 1 }));
     setReaderSheetMounted(true);
-  }, [readerSheetMounted]);
+  }, []);
+  const openReaderSheet = useCallback(
+    () => requestReaderSheet('readerTab'),
+    [requestReaderSheet],
+  );
+  const openRules = useCallback(
+    () => requestReaderSheet('rulesTab'),
+    [requestReaderSheet],
+  );
 
   useEffect(() => {
     if (readerSheetMounted && pendingSheetPresentRef.current) {
       pendingSheetPresentRef.current = false;
       readerSheetRef.current?.present();
     }
-  }, [readerSheetMounted]);
+  }, [readerSheetMounted, sheetRequest]);
 
   useBackHandler(
     useCallback(() => {
@@ -335,11 +344,15 @@ export const ChapterContent = ({
           onPress={handleReaderPress}
           onTouchStart={handleReaderTouchStart}
           onSearchResult={setSearchResult}
+          onOpenRules={openRules}
           searchTextRef={searchTextRef}
         />
       )}
       {readerSheetMounted ? (
-        <ReaderBottomSheetV2 bottomSheetRef={readerSheetRef} />
+        <ReaderBottomSheetV2
+          bottomSheetRef={readerSheetRef}
+          request={sheetRequest}
+        />
       ) : null}
       {!hidden ? (
         <>

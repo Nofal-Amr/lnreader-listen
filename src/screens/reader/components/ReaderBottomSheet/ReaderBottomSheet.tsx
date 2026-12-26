@@ -8,7 +8,7 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import React, { Ref, RefObject, useState, useCallback, Suspense } from 'react';
+import React, { Ref, RefObject, useCallback, Suspense } from 'react';
 import Color from 'color';
 
 import BottomSheet, {
@@ -32,6 +32,7 @@ import ReaderFontPicker from './ReaderFontPicker';
 import TTSTab from './TTSTab';
 import { ChapterContextBridge, useChapterContext } from '../../ChapterContext';
 import CleanTab from './CleanTab';
+import { useRequestedTab } from './useRequestedTab';
 import SwipeDistanceSlider from './SwipeDistanceSlider';
 import BubblePositionPicker from './BubblePositionPicker';
 import { StringMap } from '@i18n/types';
@@ -261,12 +262,14 @@ const GeneralTab = React.memo(({ scrollRef }: TabProps) => {
 
 interface ReaderBottomSheetV2Props {
   bottomSheetRef: RefObject<BottomSheetRef | null>;
+  request: { tab: 'readerTab' | 'rulesTab'; serial: number };
 }
 
 const routes = [
   { key: 'readerTab', title: getString('readerSettings.title') },
   { key: 'generalTab', title: getString('generalSettings') },
   { key: 'cleanTab', title: 'Clean' },
+  { key: 'rulesTab', title: 'Rules' },
   { key: 'ttsTab', title: 'TTS' },
 ];
 
@@ -276,6 +279,7 @@ const renderLazyPlaceholder = () => <View style={styles.flex} />;
 
 const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
   bottomSheetRef,
+  request,
 }) => {
   const theme = useTheme();
   const { reduceAppAnimations = false } = useAppSettings();
@@ -285,7 +289,8 @@ const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
 
   const tabHeaderColor = theme.surfaceContainerLow ?? theme.surface;
 
-  const [index, setIndex] = useState(0);
+  const requestedIndex = routes.findIndex(route => route.key === request.tab);
+  const [index, setIndex] = useRequestedTab(requestedIndex, request.serial);
   const { register, scrollableRef } = useTabScrollables(routes[index].key);
 
   const renderScene = useCallback(
@@ -298,17 +303,23 @@ const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
           return <GeneralTab scrollRef={scrollRef} />;
         case 'cleanTab':
           return <CleanTab scrollRef={scrollRef} />;
+        case 'rulesTab':
+          return (
+            <CleanTab key={request.serial} rulesOnly scrollRef={scrollRef} />
+          );
         default:
           return <TTSTab scrollRef={scrollRef} />;
       }
     },
-    [register],
+    [register, request.serial],
   );
 
   const renderTabBar = useCallback(
     (props: any) => (
       <TopTabBar
         {...props}
+        scrollEnabled
+        tabStyle={{ width: 'auto', minWidth: 72 }}
         indicatorStyle={{ backgroundColor: theme.primary }}
         style={[
           styles.tabBar,
