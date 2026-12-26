@@ -34,7 +34,7 @@ const ONLINE_NOTE =
 const PREVIEW_TEXT =
   'This is how this voice sounds. Chapter one, the beginning.';
 const SKIP_UNITS: TtsSkipUnit[] = ['clause', 'sentence', 'paragraph'];
-const SLEEP_MINUTES = [15, 30, 45, 60, 90];
+const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60, 90];
 const AUTO_PAUSE_MINUTES = [0, 10, 20, 30, 60];
 
 export const PauseSlider = ({

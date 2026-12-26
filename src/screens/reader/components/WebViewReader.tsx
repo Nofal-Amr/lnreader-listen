@@ -37,6 +37,8 @@ import {
 import { getChapter as getDbChapter } from '@database/queries/ChapterQueries';
 import { ChapterInfo } from '@database/types';
 import { Dialog } from '@components/Dialog';
+import QuickSleepTimerDialog from './QuickSleepTimerDialog';
+import { useSleepTimer } from '@services/listen/useSleepTimer';
 import { TextInput } from 'react-native-paper';
 import useCustomCode from './Hooks/useCustomCode';
 import useTextModifications from './Hooks/useTextModifications';
@@ -156,6 +158,8 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     [chapter.id],
   );
 
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const sleep = useSleepTimer();
   const [batteryLevel] = useState(lastKnownBatteryLevel);
   const plugin = getPlugin(novel?.pluginId);
   const pluginCustomJS = `file://${PLUGIN_STORAGE}/${plugin?.id}/custom.js`;
@@ -577,6 +581,10 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
                 .catch(() => undefined);
               break;
             }
+            case 'tts-sleep-timer':
+              onUserInteraction();
+              setSleepOpen(true);
+              break;
             case 'tts-command': {
               if (!event.data || typeof event.data !== 'object') {
                 break;
@@ -664,6 +672,12 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
           }
         }}
         source={source}
+      />
+      <QuickSleepTimerDialog
+        visible={sleepOpen}
+        onDismiss={() => setSleepOpen(false)}
+        sleep={sleep}
+        shakeToExtend={readerSettings.tts?.shakeToExtend !== false}
       />
       <Dialog.Root
         visible={replaceModalVisible}

@@ -7,6 +7,16 @@ import {
   type TtsSleepTimerState,
 } from '@modules/nitro-tts';
 
+export const SLEEP_MINUTE_PRESETS = [5, 10, 15, 30, 45, 60, 90] as const;
+
+/** Extending a running timer preserves the actual remaining time. */
+export const extendedSleepMinutes = (
+  state: TtsSleepTimerState,
+  minutes: number,
+) =>
+  (state.active && state.mode === 'minutes' ? state.remainingMs / 60_000 : 0) +
+  minutes;
+
 const idle: TtsSleepTimerState = {
   active: false,
   mode: 'minutes',
@@ -43,7 +53,14 @@ export const useSleepTimer = () => {
     void sessionRef.current?.cancelSleepTimer();
   }, []);
 
-  return { state, start, cancel };
+  const extend = (minutes: number, shakeToExtend: boolean) =>
+    start({
+      mode: 'minutes',
+      value: extendedSleepMinutes(state, minutes),
+      shakeToExtend,
+    });
+
+  return { state, start, cancel, extend };
 };
 
 /** "12:05" / "1 chapter left" style label for the sleep timer. */

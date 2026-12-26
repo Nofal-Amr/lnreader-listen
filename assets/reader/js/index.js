@@ -633,6 +633,13 @@ const TTSController = () => {
       innerHTML: nextParagraphIcon,
       onclick: runCommand(() => tts.next()),
     }),
+    button({
+      type: 'button',
+      class: 'tts-control-button',
+      'aria-label': 'Sleep timer',
+      innerHTML: sleepTimerIcon,
+      onclick: runCommand(() => reader.post({ type: 'tts-sleep-timer' })),
+    }),
     span({ id: 'TTS-Progress', 'aria-hidden': 'true' }),
   );
 };

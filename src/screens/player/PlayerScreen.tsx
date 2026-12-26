@@ -11,7 +11,7 @@ import Icon from '@react-native-vector-icons/material-design-icons';
 import { Chip } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Dialog, Slider } from '@components';
+import { Slider } from '@components';
 import { isMissingNovelCover } from '@components/NovelCoverImage';
 import { useChapterReaderSettings, useTheme } from '@hooks/persisted';
 import type { MaterialDesignIconName } from '@type/icon';
@@ -30,6 +30,8 @@ import {
   formatSleepTimer,
   useSleepTimer,
 } from '@services/listen/useSleepTimer';
+
+import QuickSleepTimerDialog from '@screens/reader/components/QuickSleepTimerDialog';
 
 const SPEEDS = [0.8, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.5];
 
@@ -304,7 +306,7 @@ const PlayerScreen = ({
           onPress={() => setSleepOpen(true)}
           style={styles.chip}
         >
-          {formatSleepTimer(sleep.state)}
+          {sleep.state.active ? formatSleepTimer(sleep.state) : 'Sleep timer'}
         </Chip>
         {favourites.map(f => {
           const selected =
@@ -325,57 +327,12 @@ const PlayerScreen = ({
         })}
       </View>
 
-      <Dialog.Root visible={sleepOpen} onDismiss={() => setSleepOpen(false)}>
-        <Dialog.Title>Sleep timer</Dialog.Title>
-        <Dialog.Content>
-          <View style={styles.sleepOptions}>
-            {[15, 30, 45, 60, 90].map(minutes => (
-              <Chip
-                key={minutes}
-                style={styles.chip}
-                onPress={() => {
-                  sleep.start({
-                    mode: 'minutes',
-                    value: minutes,
-                    shakeToExtend: tts?.shakeToExtend !== false,
-                  });
-                  setSleepOpen(false);
-                }}
-              >
-                {`${minutes} min`}
-              </Chip>
-            ))}
-            <Chip
-              style={styles.chip}
-              onPress={() => {
-                sleep.start({
-                  mode: 'endOfChapter',
-                  value: 1,
-                  shakeToExtend: tts?.shakeToExtend !== false,
-                });
-                setSleepOpen(false);
-              }}
-            >
-              End of chapter
-            </Chip>
-          </View>
-        </Dialog.Content>
-        <Dialog.Actions>
-          {sleep.state.active ? (
-            <Dialog.Action
-              onPress={() => {
-                sleep.cancel();
-                setSleepOpen(false);
-              }}
-            >
-              Turn off
-            </Dialog.Action>
-          ) : null}
-          <Dialog.Action onPress={() => setSleepOpen(false)}>
-            Close
-          </Dialog.Action>
-        </Dialog.Actions>
-      </Dialog.Root>
+      <QuickSleepTimerDialog
+        visible={sleepOpen}
+        onDismiss={() => setSleepOpen(false)}
+        sleep={sleep}
+        shakeToExtend={tts?.shakeToExtend !== false}
+      />
     </View>
   );
 };
@@ -430,5 +387,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   chip: { margin: 4 },
-  sleepOptions: { flexDirection: 'row', flexWrap: 'wrap' },
 });

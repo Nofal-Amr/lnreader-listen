@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SystemBars } from 'react-native-edge-to-edge';
 import Icon from '@react-native-vector-icons/material-design-icons';
 
-import { useTheme } from '@hooks/persisted';
+import { useChapterReaderSettings, useTheme } from '@hooks/persisted';
 import type { MaterialDesignIconName } from '@type/icon';
 import { cosmeticCssFor, ensureAdblockLists } from '@services/browser/adblock';
 import {
@@ -40,6 +40,8 @@ import {
   usePlayerStore,
 } from '@services/listen/playerStore';
 
+import { useSleepTimer } from '@services/listen/useSleepTimer';
+import QuickSleepTimerDialog from '@screens/reader/components/QuickSleepTimerDialog';
 import BrowserMenu from './BrowserMenu';
 import { readerModeHtml } from './readerModeHtml';
 
@@ -118,6 +120,9 @@ const BrowserScreen = () => {
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const sleep = useSleepTimer();
+  const { tts } = useChapterReaderSettings();
   const [chromeActivity, setChromeActivity] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const userAgentRef = useRef<string | undefined>(undefined);
@@ -133,7 +138,8 @@ const BrowserScreen = () => {
   const playing =
     playingThisPage && (playerState === 'playing' || playerState === 'loading');
 
-  const toolbarVisible = !immersive || !chromeHidden || editing || menuOpen;
+  const toolbarVisible =
+    !immersive || !chromeHidden || editing || menuOpen || sleepOpen;
   const setChromeHidden = useCallback((hidden: boolean) => {
     useBrowserChrome.setState({ hidden });
   }, []);
@@ -186,13 +192,22 @@ const BrowserScreen = () => {
 
   // Bring the toolbar back briefly, then let it slide away again.
   useEffect(() => {
-    if (!focused || !immersive || chromeHidden || editing || menuOpen) return;
+    if (
+      !focused ||
+      !immersive ||
+      chromeHidden ||
+      editing ||
+      menuOpen ||
+      sleepOpen
+    )
+      return;
     const timer = setTimeout(() => setChromeHidden(true), CHROME_HIDE_MS);
     return () => clearTimeout(timer);
   }, [
     chromeHidden,
     editing,
     menuOpen,
+    sleepOpen,
     immersive,
     focused,
     chromeActivity,
@@ -584,6 +599,15 @@ const BrowserScreen = () => {
               color={theme.onSurface}
             />
           ) : null}
+          <IconButton
+            icon="timer-outline"
+            label="Sleep timer"
+            onPress={() => {
+              revealChrome();
+              setSleepOpen(true);
+            }}
+            color={sleep.state.active ? theme.primary : theme.onSurface}
+          />
         </View>
       ) : null}
 
@@ -597,6 +621,15 @@ const BrowserScreen = () => {
         />
       ) : null}
 
+      <QuickSleepTimerDialog
+        visible={sleepOpen}
+        onDismiss={() => {
+          setSleepOpen(false);
+          revealChrome();
+        }}
+        sleep={sleep}
+        shakeToExtend={tts?.shakeToExtend !== false}
+      />
       <BrowserMenu
         visible={menuOpen}
         onDismiss={() => setMenuOpen(false)}
