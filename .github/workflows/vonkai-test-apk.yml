@@ -1,7 +1,7 @@
 name: Vonkai Test APK
 on:
   push:
-    branches: [draft/v2.1.5-vonkai-merge]
+    branches: [draft/v2.1.5-vonkai-merge, draft/v2.1.5-auto-sync]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm generate:env:release
       - run: pnpm type-check
+      - run: pnpm test --runInBand
       - run: pnpm exec expo prebuild --platform android --clean --no-install --non-interactive
       - uses: gradle/actions/setup-gradle@v6
       - name: Build isolated APK

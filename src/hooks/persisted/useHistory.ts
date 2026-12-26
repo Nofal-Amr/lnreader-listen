@@ -63,6 +63,7 @@ const useHistory = () => {
   return {
     isLoading,
     history,
+    refetchHistory: getHistory,
     error,
     removeChapterFromHistory,
     removeNovelFromHistory,

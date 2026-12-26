@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { dbManager } from '@database/db';
 import { BUILT_IN_CATEGORY_IDS } from '@database/constants';
 import {
@@ -13,6 +13,8 @@ import {
   type LibrarySettings,
 } from '@hooks/persisted/useSettings';
 import { getMMKVObject } from '@utils/mmkv/mmkv';
+import { novelPersistence } from '@hooks/persisted/useNovel/store-helper/contracts';
+import type { ChapterInfo } from '@database/types';
 
 export async function captureLibrary(): Promise<SyncSnapshot> {
   const player = usePlayerStore.getState();
@@ -97,7 +99,12 @@ export async function captureLibrary(): Promise<SyncSnapshot> {
 }
 
 export async function importLibrary(snapshot: SyncSnapshot): Promise<void> {
-  await dbManager.write(async tx => {
+  const resumes = await dbManager.write(async tx => {
+    const updates: {
+      pluginId: string;
+      novelPath: string;
+      chapter: ChapterInfo;
+    }[] = [];
     for (const { chapters, ...novel } of snapshot.novels) {
       await tx
         .insert(novelSchema)
@@ -181,6 +188,30 @@ export async function importLibrary(snapshot: SyncSnapshot): Promise<void> {
         })
         .where(eq(novelSchema.id, existing.id))
         .run();
+      const last = await tx
+        .select()
+        .from(chapterSchema)
+        .where(
+          and(
+            eq(chapterSchema.novelId, existing.id),
+            isNotNull(chapterSchema.readTime),
+          ),
+        )
+        .orderBy(desc(chapterSchema.readTime), desc(chapterSchema.position))
+        .limit(1)
+        .get();
+      if (last) {
+        updates.push({
+          pluginId: novel.pluginId,
+          novelPath: novel.path,
+          chapter: last,
+        });
+      }
     }
+    return updates;
   });
+  // Map to local IDs only after the SQL transaction has committed.
+  for (const { chapter, ...key } of resumes) {
+    novelPersistence.writeLastRead(key, chapter);
+  }
 }

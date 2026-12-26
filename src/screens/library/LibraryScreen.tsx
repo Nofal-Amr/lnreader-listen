@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  AppState,
   StyleProp,
   StyleSheet,
   Text,
@@ -55,7 +56,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { backgroundTasks } from '@services/backgroundTasks';
 import useImport from '@hooks/persisted/useImport';
 import { ThemeColors } from '@theme/types';
-import { useLibraryContext } from '@components/Context/LibraryContext';
+import {
+  useLibraryContext,
+  useLibraryActions,
+} from '@components/Context/LibraryContext';
+import { useFocusEffect } from '@react-navigation/native';
 import xor from 'lodash-es/xor';
 import { SelectionContext } from './SelectionContext';
 import { getLibraryCategoryIndex } from './constants/constants';
@@ -106,7 +111,47 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   const { reduceAppAnimations = false, useLibraryFAB = false } =
     useAppSettings();
 
-  const { isLoading: isHistoryLoading, history, error } = useHistory();
+  const {
+    isLoading: isHistoryLoading,
+    history,
+    error,
+    refetchHistory,
+  } = useHistory();
+  const {
+    refetchLibrary: refreshSyncedLibrary,
+    refreshCategories: refreshSyncedCategories,
+  } = useLibraryActions();
+  useFocusEffect(
+    useCallback(() => {
+      let focused = true;
+      const sync = async () => {
+        const { syncOnLibraryFocus } = await import('@services/sync/auto');
+        if (!focused || AppState.currentState !== 'active') return;
+        if ((await syncOnLibraryFocus()) && focused) {
+          await Promise.all([
+            refreshSyncedLibrary(),
+            refreshSyncedCategories(),
+            refetchHistory(),
+          ]);
+        }
+      };
+      if (!incognitoMode) void sync().catch(() => undefined);
+      const subscription = AppState.addEventListener('change', state => {
+        if (state === 'active' && !incognitoMode) {
+          void sync().catch(() => undefined);
+        }
+      });
+      return () => {
+        focused = false;
+        subscription.remove();
+      };
+    }, [
+      incognitoMode,
+      refreshSyncedLibrary,
+      refreshSyncedCategories,
+      refetchHistory,
+    ]),
+  );
   const historyByNovelId = useMemo(() => {
     const chapters = new Map<number, History>();
     history.forEach(chapter => chapters.set(chapter.novelId, chapter));

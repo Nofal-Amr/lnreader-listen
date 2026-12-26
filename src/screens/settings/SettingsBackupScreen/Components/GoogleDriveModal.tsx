@@ -27,6 +27,7 @@ import {
 import { BackupOptionsList } from './BackupOptions';
 
 import { syncLibraryWithDrive } from '@services/sync/drive';
+import { isAutoSyncEnabled, setAutoSyncEnabled } from '@services/sync/auto';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
@@ -50,6 +51,15 @@ function Authorized({
   setUser: (user?: User) => void;
 }) {
   const [syncing, setSyncing] = useState(false);
+  const [autoSync, setAutoSync] = useState(isAutoSyncEnabled);
+  const toggleAuto = () => {
+    try {
+      setAutoSyncEnabled(!autoSync);
+      setAutoSync(!autoSync);
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  };
   const sync = async () => {
     setSyncing(true);
     try {
@@ -64,6 +74,7 @@ function Authorized({
     }
   };
   const signOut = () => {
+    setAutoSyncEnabled(false);
     GoogleSignin.signOut().then(() => {
       setUser();
       setBackupModal(BackupModal.UNAUTHORIZED);
@@ -77,10 +88,16 @@ function Authorized({
         onPress={() => void sync()}
         style={[styles.btnOutline, { borderColor: theme.outline }]}
       />
+      <Button
+        title={autoSync ? 'Auto-sync: On' : 'Auto-sync: Off'}
+        onPress={toggleAuto}
+        disabled={syncing}
+        style={[styles.btnOutline, { borderColor: theme.outline }]}
+      />
       <Text style={{ color: theme.onSurfaceVariant, marginBottom: 12 }}>
-        Sync on each phone using the same Google account. Adds online books and
-        keeps the furthest progress; removals, local EPUBs and downloads are not
-        synced.
+        Auto-sync runs when opening the library or returning to it. Sync on each
+        phone using the same Google account. Adds online books and keeps the
+        furthest progress; removals, local EPUBs and downloads are not synced.
       </Text>
       <Button
         title={getString('common.backup')}
