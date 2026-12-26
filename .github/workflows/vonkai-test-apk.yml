@@ -32,7 +32,11 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm generate:env:release
       - run: pnpm type-check
-      - run: pnpm test --runInBand
+      - name: Run tests in the Jest environment
+        env:
+          NODE_ENV: test
+          BABEL_ENV: test
+        run: pnpm test --runInBand
       - run: pnpm exec expo prebuild --platform android --clean --no-install --non-interactive
       - uses: gradle/actions/setup-gradle@v6
       - name: Build isolated APK
