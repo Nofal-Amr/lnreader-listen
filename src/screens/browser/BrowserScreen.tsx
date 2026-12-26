@@ -50,8 +50,7 @@ const TOOLBAR_HEIGHT = 56;
 type PageMessage =
   | { type: 'page'; url: string; title: string; ua: string; html: string }
   | { type: 'tap'; text: string }
-  | { type: 'visible'; text: string }
-  | { type: 'scroll'; dir: 'up' | 'down'; atTop: boolean };
+  | { type: 'visible'; text: string };
 
 const SELECTION_MENU = [
   { label: 'Read from here', key: 'readFrom' },
@@ -85,7 +84,7 @@ const IconButton = ({
 
 /**
  * Via-style full-screen browser: the page always fills the screen, the
- * toolbar floats over it and slides away while scrolling, and pages can be
+ * toolbar floats over it and auto-hides after inactivity, and pages can be
  * read aloud (double-tap, selection menu or the play button) with automatic
  * next-chapter, uBlock-style ad blocking and reader mode.
  */
@@ -119,6 +118,7 @@ const BrowserScreen = () => {
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [chromeActivity, setChromeActivity] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const userAgentRef = useRef<string | undefined>(undefined);
   const pendingPlayRef = useRef(false);
@@ -137,6 +137,11 @@ const BrowserScreen = () => {
   const setChromeHidden = useCallback((hidden: boolean) => {
     useBrowserChrome.setState({ hidden });
   }, []);
+
+  const revealChrome = useCallback(() => {
+    setChromeHidden(false);
+    setChromeActivity(count => count + 1);
+  }, [setChromeHidden]);
 
   const openUrl = useCallback((url: string) => {
     setReaderHtml(null);
@@ -161,13 +166,14 @@ const BrowserScreen = () => {
   // Full screen while the Browser is shown: no status or navigation bar.
   useEffect(() => {
     if (!focused) return;
+    revealChrome();
     StatusBar.setHidden(immersive);
     SystemBars.setHidden(immersive);
     return () => {
       StatusBar.setHidden(false);
       SystemBars.setHidden(false);
     };
-  }, [focused, immersive]);
+  }, [focused, immersive, revealChrome]);
 
   // Toolbar slides over the page; the page itself never resizes.
   useEffect(() => {
@@ -180,14 +186,26 @@ const BrowserScreen = () => {
 
   // Bring the toolbar back briefly, then let it slide away again.
   useEffect(() => {
-    if (!immersive || chromeHidden || editing || menuOpen) return;
+    if (!focused || !immersive || chromeHidden || editing || menuOpen) return;
     const timer = setTimeout(() => setChromeHidden(true), CHROME_HIDE_MS);
     return () => clearTimeout(timer);
-  }, [chromeHidden, editing, menuOpen, immersive, setChromeHidden]);
+  }, [
+    chromeHidden,
+    editing,
+    menuOpen,
+    immersive,
+    focused,
+    chromeActivity,
+    setChromeHidden,
+  ]);
 
   useEffect(() => {
     if (!focused) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (immersive && chromeHidden) {
+        revealChrome();
+        return true;
+      }
       if (readerHtml) {
         setReaderHtml(null);
         return true;
@@ -199,7 +217,7 @@ const BrowserScreen = () => {
       return false;
     });
     return () => sub.remove();
-  }, [focused, canGoBack, readerHtml]);
+  }, [focused, canGoBack, readerHtml, immersive, chromeHidden, revealChrome]);
 
   useEffect(() => {
     if (!loading) {
@@ -212,7 +230,12 @@ const BrowserScreen = () => {
 
   // Highlight the paragraph being read, and follow it.
   useEffect(() => {
-    if (!playingThisPage || !webPage) return;
+    if (!playing || !webPage) {
+      webViewRef.current?.injectJavaScript(
+        'window.__lnl?.clearHighlight(); true;',
+      );
+      return;
+    }
     const text = webPage.paragraphs[progressIndex];
     if (!text) return;
     webViewRef.current?.injectJavaScript(
@@ -220,7 +243,7 @@ const BrowserScreen = () => {
         prefs.followReading
       }); true;`,
     );
-  }, [playingThisPage, webPage, progressIndex, prefs.followReading]);
+  }, [playing, webPage, progressIndex, prefs.followReading]);
 
   // When listening moves on to the next page, show it.
   useEffect(
@@ -287,14 +310,9 @@ const BrowserScreen = () => {
           );
           break;
         }
-        case 'scroll': {
-          if (!immersive) return;
-          setChromeHidden(message.dir === 'down' && !message.atTop);
-          break;
-        }
       }
     },
-    [immersive, page, readerHtml, setChromeHidden, startListening],
+    [page, readerHtml, startListening],
   );
 
   const onSelectionMenu = useCallback(
@@ -324,6 +342,7 @@ const BrowserScreen = () => {
   );
 
   const onListenPress = () => {
+    revealChrome();
     if (playingThisPage) {
       void runPlayerCommand(playing ? 'pause' : 'play');
       return;
@@ -461,7 +480,7 @@ const BrowserScreen = () => {
         </Animated.View>
       ) : null}
 
-      {loading ? (
+      {loading && toolbarVisible ? (
         <View
           style={[
             styles.progressTrack,
@@ -481,7 +500,7 @@ const BrowserScreen = () => {
         </View>
       ) : null}
 
-      {stalled || notice ? (
+      {toolbarVisible && (stalled || notice) ? (
         <Pressable
           onPress={() => setNotice(null)}
           style={[
@@ -522,47 +541,59 @@ const BrowserScreen = () => {
         </Pressable>
       ) : null}
 
-      <View
-        style={[
-          styles.listenPill,
-          { backgroundColor: theme.surfaceVariant, bottom: 16 + insets.bottom },
-          !toolbarVisible && !playing && styles.pillFaded,
-        ]}
-      >
-        {playingThisPage ? (
-          <IconButton
-            icon="rewind"
-            label="Rewind"
-            onPress={() => void runPlayerCommand('previous')}
-            color={theme.onSurface}
-          />
-        ) : null}
-        <Pressable
-          onPress={onListenPress}
-          style={[styles.listenButton, { backgroundColor: theme.primary }]}
-          accessibilityLabel={playing ? 'Pause' : 'Read this page aloud'}
+      {toolbarVisible ? (
+        <View
+          style={[
+            styles.listenPill,
+            {
+              backgroundColor: theme.surfaceVariant,
+              bottom: 16 + insets.bottom,
+            },
+          ]}
         >
-          <Icon
-            name={playing ? 'pause' : 'play'}
-            size={30}
-            color={theme.onPrimary}
-          />
-        </Pressable>
-        {playingThisPage ? (
-          <IconButton
-            icon="fast-forward"
-            label="Forward"
-            onPress={() => void runPlayerCommand('next')}
-            color={theme.onSurface}
-          />
-        ) : null}
-      </View>
+          {playingThisPage ? (
+            <IconButton
+              icon="rewind"
+              label="Rewind"
+              onPress={() => {
+                revealChrome();
+                void runPlayerCommand('previous');
+              }}
+              color={theme.onSurface}
+            />
+          ) : null}
+          <Pressable
+            onPress={onListenPress}
+            style={[styles.listenButton, { backgroundColor: theme.primary }]}
+            accessibilityLabel={playing ? 'Pause' : 'Read this page aloud'}
+          >
+            <Icon
+              name={playing ? 'pause' : 'play'}
+              size={30}
+              color={theme.onPrimary}
+            />
+          </Pressable>
+          {playingThisPage ? (
+            <IconButton
+              icon="fast-forward"
+              label="Forward"
+              onPress={() => {
+                revealChrome();
+                void runPlayerCommand('next');
+              }}
+              color={theme.onSurface}
+            />
+          ) : null}
+        </View>
+      ) : null}
 
       {immersive && !toolbarVisible ? (
         // Invisible strip: tapping the top edge brings the toolbar back.
         <Pressable
           style={[styles.revealStrip, { height: insets.top + 28 }]}
-          onPress={() => setChromeHidden(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Show browser and listening controls"
+          onPress={revealChrome}
         />
       ) : null}
 
@@ -647,7 +678,6 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     elevation: 6,
   },
-  pillFaded: { opacity: 0.35 },
   listenButton: {
     width: 52,
     height: 52,

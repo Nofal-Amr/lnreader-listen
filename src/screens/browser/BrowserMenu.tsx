@@ -122,7 +122,7 @@ const BrowserMenu = ({
       />
       <List.Item
         title={`Full screen: ${onOff(prefs.fullscreen)}`}
-        description="Hides all bars while you scroll; tap the top edge to show them."
+        description="Hides all bars and playback controls. Tap the top edge or use Back to reveal controls."
         right="fullscreen"
         onPress={() =>
           browserActions.setPrefs({ fullscreen: !prefs.fullscreen })
