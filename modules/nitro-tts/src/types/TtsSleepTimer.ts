@@ -1,20 +1,25 @@
-export type TtsSleepTimerMode = 'duration' | 'chapters';
+/** What ends a sleep timer. */
+export type TtsSleepTimerMode = 'minutes' | 'endOfChapter' | 'chapters';
 
-/** One-shot timer configuration for the active TTS session. */
-export interface TtsSleepTimerConfig {
+/**
+ * Pauses playback after a duration or a number of chapters.
+ *
+ * @see {@linkcode TtsSession.setSleepTimer}
+ */
+export interface TtsSleepTimer {
   mode: TtsSleepTimerMode;
-  /** Required for duration timers. */
-  durationSeconds?: number;
-  /** Required for chapter timers. The active chapter counts as the first. */
-  chapterCount?: number;
+  /** Minutes for `minutes`, chapters for `chapters`; ignored for `endOfChapter`. */
+  value: number;
+  /** Shaking the phone while the timer runs adds 10 minutes. */
+  shakeToExtend: boolean;
 }
 
-/** Current native sleep-timer projection. */
+/** Live state of the sleep timer. */
 export interface TtsSleepTimerState {
   active: boolean;
-  /** A chapter-count timer expired at the end of a chapter. */
-  expired: boolean;
-  mode?: TtsSleepTimerMode;
-  remainingSeconds?: number;
-  remainingChapters?: number;
+  mode: TtsSleepTimerMode;
+  /** Milliseconds left in `minutes` mode, otherwise 0. */
+  remainingMs: number;
+  /** Chapter boundaries left before pausing in chapter modes, otherwise 0. */
+  remainingChapters: number;
 }

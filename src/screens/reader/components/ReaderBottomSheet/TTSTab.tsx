@@ -1,13 +1,12 @@
-import React, { Ref, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { Pressable, View, StyleSheet, Text, ScrollView, type ScrollViewInstance } from 'react-native';
 import {
-  Pressable,
-  View,
-  StyleSheet,
-  Text,
-  ScrollView,
-  type ScrollViewInstance,
-} from 'react-native';
-import { Dialog, List, Slider, SwitchItem } from '@components';
+  Dialog,
+  List,
+  SegmentedControl,
+  Slider,
+  type SegmentedControlOption,
+} from '@components';
 import { getLocales } from 'expo-localization';
 import { Tts, TtsEngine, TtsVoice } from '@modules/nitro-tts';
 import {
@@ -15,8 +14,11 @@ import {
   useChapterGeneralSettings,
   useChapterReaderSettings,
 } from '@hooks/persisted';
-import { getString } from '@i18n/translations';
-import { Chip } from 'react-native-paper';
+import { Chip, TextInput } from 'react-native-paper';
+import { describeVoice, languageLabel } from '@services/listen/voiceLabels';
+import ReaderSheetPreferenceItem from './ReaderSheetPreferenceItem';
+import ListenSettingsSection from './ListenSettingsSection';
+import SpeechRulesSection from './SpeechRulesSection';
 
 interface VoicePickerModalProps {
   visible: boolean;
@@ -35,6 +37,7 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
 }) => {
   const theme = useTheme();
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
   // Get system language safely using getLocales()
   const systemLocale = getLocales()[0]?.languageCode || 'en';
 
@@ -55,8 +58,17 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
     });
   }, [voices, systemLocale]);
 
-  // Filter voices by selected languages
+  // Filter voices by search text, else by selected languages
   const filteredVoices = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length) {
+      return voices.filter(voice => {
+        const { title, detail } = describeVoice(voice);
+        const haystack =
+          `${title} ${detail} ${voice.name} ${voice.language}`.toLowerCase();
+        return words.every(word => haystack.includes(word));
+      });
+    }
     if (selectedLanguages.length === 0) {
       // Show system language voices by default
       return voices.filter(voice => {
@@ -69,7 +81,7 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
       const lang = voice.language?.split('-')[0];
       return lang && selectedLanguages.includes(lang);
     });
-  }, [voices, selectedLanguages, systemLocale]);
+  }, [voices, selectedLanguages, systemLocale, query]);
 
   const toggleLanguage = (lang: string) => {
     setSelectedLanguages(prev => {
@@ -83,6 +95,7 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
 
   const handleDismiss = () => {
     setSelectedLanguages([]);
+    setQuery('');
     onDismiss();
   };
 
@@ -94,6 +107,14 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
     >
       <Dialog.Title>Select Voice</Dialog.Title>
       <Dialog.Content>
+        <TextInput
+          mode="outlined"
+          dense
+          label="Search voices (name, language, offline…)"
+          value={query}
+          onChangeText={setQuery}
+          style={styles.searchInput}
+        />
         <View style={styles.languageFilterContainer}>
           <Text style={[styles.filterLabel, { color: theme.onSurfaceVariant }]}>
             Filter by language:
@@ -124,7 +145,7 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
                     { color: isActive ? theme.onPrimary : theme.onSurface },
                   ]}
                 >
-                  {lang.toUpperCase()}
+                  {languageLabel(lang)}
                   {isSystemLang && ' (System)'}
                 </Chip>
               );
@@ -159,7 +180,9 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
             <Text
               style={[styles.noVoicesText, { color: theme.onSurfaceVariant }]}
             >
-              No voices available for selected languages
+              {query
+                ? 'No voices match your search'
+                : 'No voices available for selected languages'}
             </Text>
           ) : (
             filteredVoices.map((voice: TtsVoice, index: number) => (
@@ -180,18 +203,18 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
                   <Text
                     style={[styles.voiceItemText, { color: theme.onSurface }]}
                   >
-                    {voice.name}
+                    {describeVoice(voice).title}
                   </Text>
-                  {voice.language ? (
-                    <Text
-                      style={[
-                        styles.voiceItemLanguage,
-                        { color: theme.onSurfaceVariant },
-                      ]}
-                    >
-                      {voice.language}
-                    </Text>
-                  ) : null}
+                  <Text
+                    style={[
+                      styles.voiceItemLanguage,
+                      { color: theme.onSurfaceVariant },
+                    ]}
+                  >
+                    {[describeVoice(voice).detail, voice.name]
+                      .filter((part, i, all) => part && all.indexOf(part) === i)
+                      .join(' · ')}
+                  </Text>
                 </View>
                 {currentVoice?.identifier === voice.identifier ? (
                   <Text style={[styles.checkIcon, { color: theme.primary }]}>
@@ -294,12 +317,18 @@ const EnginePickerModal: React.FC<EnginePickerModalProps> = ({
   );
 };
 
-interface TTSTabProps {
-  scrollRef?: Ref<ScrollViewInstance>;
-}
+type SubTab = 'voice' | 'playback' | 'sleep' | 'text' | 'rules';
+const SUB_TABS: SegmentedControlOption<SubTab>[] = [
+  { value: 'voice', label: 'Voice' },
+  { value: 'playback', label: 'Play' },
+  { value: 'sleep', label: 'Sleep' },
+  { value: 'text', label: 'Text' },
+  { value: 'rules', label: 'Rules' },
+];
 
-const TTSTab = ({ scrollRef }: TTSTabProps) => {
+const TTSTab = ({scrollRef}: {scrollRef?: React.Ref<ScrollViewInstance>}) => {
   const theme = useTheme();
+  const [subTab, setSubTab] = useState<SubTab>('voice');
   const { TTSEnable = true, setChapterGeneralSettings } =
     useChapterGeneralSettings();
 
@@ -308,8 +337,6 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
   const [voices, setVoices] = useState<TtsVoice[]>([]);
   const [engineModalVisible, setEngineModalVisible] = useState(false);
   const [voiceModalVisible, setVoiceModalVisible] = useState(false);
-  const [dragRate, setDragRate] = useState<number>();
-  const [dragPitch, setDragPitch] = useState<number>();
 
   // Android only; resolves empty on iOS, which hides the Engine row below.
   useEffect(() => {
@@ -346,16 +373,13 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
 
   return (
     <>
-      <ScrollView
-        ref={scrollRef}
+      <ScrollView ref={scrollRef}
         style={styles.container}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.contentContainer}
       >
         <View style={styles.section}>
-          <List.SubHeader theme={theme}>Text to Speech</List.SubHeader>
-
-          <SwitchItem
+          <ReaderSheetPreferenceItem
             label="Enable TTS"
             value={TTSEnable}
             onPress={() => setChapterGeneralSettings({ TTSEnable: !TTSEnable })}
@@ -364,90 +388,163 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
 
           {TTSEnable ? (
             <>
-              {engines.length > 0 ? (
-                <List.Item
-                  title="Engine"
-                  description={tts?.engine?.label || 'System default'}
-                  onPress={() => setEngineModalVisible(true)}
-                  right="chevron-right"
+              <View style={styles.subTabs}>
+                <SegmentedControl
+                  options={SUB_TABS}
+                  value={subTab}
+                  onChange={setSubTab}
+                  showCheckIcon={false}
+                  theme={theme}
+                />
+              </View>
+
+              {subTab === 'voice' ? (
+                <>
+                  {engines.length > 0 ? (
+                    <List.Item
+                      title="Engine"
+                      description={tts?.engine?.label || 'System default'}
+                      onPress={() => setEngineModalVisible(true)}
+                      right="chevron-right"
+                      theme={theme}
+                    />
+                  ) : null}
+
+                  <List.Item
+                    title="Voice"
+                    description={
+                      tts?.voice
+                        ? describeVoice(tts.voice).title
+                        : 'System default'
+                    }
+                    onPress={() => setVoiceModalVisible(true)}
+                    right="chevron-right"
+                    theme={theme}
+                  />
+
+                  <View style={styles.sliderSection}>
+                    <Text
+                      style={[styles.sliderLabel, { color: theme.onSurface }]}
+                    >
+                      Speed: {tts?.rate?.toFixed(1) || '1.0'}x
+                    </Text>
+                    <Slider
+                      value={tts?.rate || 1}
+                      min={0.1}
+                      max={5}
+                      step={0.1}
+                      showValueIndicator
+                      formatValue={value => `${value.toFixed(1)}x`}
+                      accessibilityLabel="Text to speech speed"
+                      onSlidingComplete={value =>
+                        setChapterReaderSettings({
+                          tts: { ...tts, rate: value },
+                        })
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.sliderSection}>
+                    <Text
+                      style={[styles.sliderLabel, { color: theme.onSurface }]}
+                    >
+                      Pitch: {tts?.pitch?.toFixed(1) || '1.0'}
+                    </Text>
+                    <Slider
+                      value={tts?.pitch || 1}
+                      min={0.1}
+                      max={5}
+                      step={0.1}
+                      showValueIndicator
+                      formatValue={value => value.toFixed(1)}
+                      accessibilityLabel="Text to speech pitch"
+                      onSlidingComplete={value =>
+                        setChapterReaderSettings({
+                          tts: { ...tts, pitch: value },
+                        })
+                      }
+                    />
+                  </View>
+                  <ListenSettingsSection
+                    part="voice"
+                    tts={tts}
+                    setTts={nextTts =>
+                      setChapterReaderSettings({ tts: nextTts })
+                    }
+                    theme={theme}
+                  />
+                </>
+              ) : null}
+
+              {subTab === 'playback' ? (
+                <>
+                  <ListenSettingsSection
+                    part="playback"
+                    tts={tts}
+                    setTts={nextTts =>
+                      setChapterReaderSettings({ tts: nextTts })
+                    }
+                    theme={theme}
+                  />
+                  <View
+                    pointerEvents={
+                      tts?.playbackLocked !== false ? 'none' : 'auto'
+                    }
+                    style={
+                      tts?.playbackLocked !== false ? styles.locked : undefined
+                    }
+                  >
+                    <List.SubHeader theme={theme}>Reader</List.SubHeader>
+                    <ReaderSheetPreferenceItem
+                      description="When a chapter ends, open the next one on screen too (reading aloud continues either way)."
+                      label="Turn to the next chapter on screen"
+                      value={tts?.autoPageAdvance === true}
+                      onPress={() =>
+                        setChapterReaderSettings({
+                          tts: {
+                            ...tts,
+                            autoPageAdvance: !(tts?.autoPageAdvance === true),
+                          },
+                        })
+                      }
+                      theme={theme}
+                    />
+
+                    <ReaderSheetPreferenceItem
+                      description="On: the paragraph being read is moved near the top of the screen. Off: it is kept in the middle. Tip: double-tap any paragraph to read from there."
+                      label="Follow the voice: paragraph at top"
+                      value={tts?.scrollToTop !== false}
+                      onPress={() =>
+                        setChapterReaderSettings({
+                          tts: {
+                            ...tts,
+                            scrollToTop: !(tts?.scrollToTop !== false),
+                          },
+                        })
+                      }
+                      theme={theme}
+                    />
+                  </View>
+                </>
+              ) : null}
+
+              {subTab === 'sleep' ? (
+                <ListenSettingsSection
+                  part="sleep"
+                  tts={tts}
+                  setTts={nextTts => setChapterReaderSettings({ tts: nextTts })}
                   theme={theme}
                 />
               ) : null}
 
-              <List.Item
-                title="Voice"
-                description={tts?.voice?.name || 'System default'}
-                onPress={() => setVoiceModalVisible(true)}
-                right="chevron-right"
-                theme={theme}
-              />
-
-              <View style={styles.sliderSection}>
-                <Text style={[styles.sliderLabel, { color: theme.onSurface }]}>
-                  Speed: {(dragRate ?? tts?.rate ?? 1).toFixed(1)}x
-                </Text>
-                <Slider
-                  value={tts?.rate || 1}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                  accessibilityLabel="Text to speech speed"
-                  onValueChange={setDragRate}
-                  onSlidingComplete={value => {
-                    setDragRate(undefined);
-                    setChapterReaderSettings({ tts: { ...tts, rate: value } });
-                  }}
+              {subTab === 'text' || subTab === 'rules' ? (
+                <SpeechRulesSection
+                  part={subTab}
+                  tts={tts}
+                  setTts={nextTts => setChapterReaderSettings({ tts: nextTts })}
+                  theme={theme}
                 />
-              </View>
-
-              <View style={styles.sliderSection}>
-                <Text style={[styles.sliderLabel, { color: theme.onSurface }]}>
-                  Pitch: {(dragPitch ?? tts?.pitch ?? 1).toFixed(1)}
-                </Text>
-                <Slider
-                  value={tts?.pitch || 1}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                  accessibilityLabel="Text to speech pitch"
-                  onValueChange={setDragPitch}
-                  onSlidingComplete={value => {
-                    setDragPitch(undefined);
-                    setChapterReaderSettings({ tts: { ...tts, pitch: value } });
-                  }}
-                />
-              </View>
-
-              <SwitchItem
-                description={getString(
-                  'readerScreen.bottomSheet.ttsAutoPageAdvanceDescription',
-                )}
-                label="Auto Page Advance"
-                value={tts?.autoPageAdvance === true}
-                onPress={() =>
-                  setChapterReaderSettings({
-                    tts: {
-                      ...tts,
-                      autoPageAdvance: !(tts?.autoPageAdvance === true),
-                    },
-                  })
-                }
-                theme={theme}
-              />
-
-              <SwitchItem
-                description={getString(
-                  'readerScreen.bottomSheet.ttsScrollToTopDescription',
-                )}
-                label="Scroll to Top"
-                value={tts?.scrollToTop !== false}
-                onPress={() =>
-                  setChapterReaderSettings({
-                    tts: { ...tts, scrollToTop: !(tts?.scrollToTop !== false) },
-                  })
-                }
-                theme={theme}
-              />
+              ) : null}
             </>
           ) : null}
         </View>
@@ -476,6 +573,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
 export default React.memo(TTSTab);
 
 const styles = StyleSheet.create({
+  searchInput: { marginBottom: 8 },
   container: {
     flex: 1,
   },
@@ -484,6 +582,13 @@ const styles = StyleSheet.create({
   },
   section: {
     marginVertical: 8,
+  },
+  locked: {
+    opacity: 0.45,
+  },
+  subTabs: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   sliderSection: {
     paddingHorizontal: 16,

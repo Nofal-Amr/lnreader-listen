@@ -17,8 +17,10 @@ public extension TtsSleepTimerMode {
    */
   init?(fromString string: String) {
     switch string {
-      case "duration":
-        self = .duration
+      case "minutes":
+        self = .minutes
+      case "endOfChapter":
+        self = .endofchapter
       case "chapters":
         self = .chapters
       default:
@@ -31,8 +33,10 @@ public extension TtsSleepTimerMode {
    */
   var stringValue: String {
     switch self {
-      case .duration:
-        return "duration"
+      case .minutes:
+        return "minutes"
+      case .endofchapter:
+        return "endOfChapter"
       case .chapters:
         return "chapters"
     }

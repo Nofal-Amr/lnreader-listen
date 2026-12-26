@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  Tts,
   TtsMetadata,
   TtsPlaybackState,
   TtsProgress,
   TtsSession,
   TtsSettings,
-  TtsSleepTimerConfig,
-  TtsSleepTimerState,
 } from '@modules/nitro-tts';
+import { getSharedSession } from '@services/listen/sharedSession';
+import { toTtsParagraphs } from '@services/listen/textPipeline';
 
 type TtsCommand = 'next' | 'pause' | 'play' | 'previous' | 'replay' | 'stop';
 
@@ -19,68 +18,33 @@ const initialProgress: TtsProgress = {
   paragraphId: '',
 };
 
-const initialSleepTimer: TtsSleepTimerState = {
-  active: false,
-  expired: false,
-};
-
-/**
- * The hook that loaded the current speech. All sessions drive one native
- * player, so a reader that a linked novel covers would otherwise follow and
- * stop the speech of the reader in front. Speech that no hook owns is open to
- * all of them, as with one reader.
- */
-let speechOwner: object | null = null;
-const speechOwnerListeners = new Set<() => void>();
-
-const ownsSpeech = (owner: object) =>
-  speechOwner === null || speechOwner === owner;
-
-const takeSpeech = (owner: object) => {
-  if (speechOwner !== owner) {
-    speechOwner = owner;
-    speechOwnerListeners.forEach(listener => listener());
-  }
-};
-
-export const useTtsSession = () => {
+export const useTtsSession = ({
+  stopOnUnmount = false,
+}: { stopOnUnmount?: boolean } = {}) => {
   const sessionRef = useRef<TtsSession | null>(null);
   const sessionPromiseRef = useRef<Promise<TtsSession> | null>(null);
   const subscriptionsRef = useRef<{ remove(): void }[]>([]);
   const mountedRef = useRef(true);
-  const ownerRef = useRef({});
-  const loadGenerationRef = useRef(0);
   const [state, setState] = useState<TtsPlaybackState>('idle');
   const [progress, setProgress] = useState<TtsProgress>(initialProgress);
   const [error, setError] = useState<string | null>(null);
-  const [sleepTimer, setSleepTimerState] =
-    useState<TtsSleepTimerState>(initialSleepTimer);
 
   const ensureSession = useCallback(async () => {
     if (sessionRef.current) {
       return sessionRef.current;
     }
     if (!sessionPromiseRef.current) {
-      sessionPromiseRef.current = Tts.createSession()
+      sessionPromiseRef.current = getSharedSession()
         .then(session => {
           if (!mountedRef.current) {
-            void session.stop();
+            if (stopOnUnmount) void session.stop();
             return session;
           }
           sessionRef.current = session;
-          const owner = ownerRef.current;
-          const ifOwner =
-            <T>(update: (value: T) => void) =>
-            (value: T) => {
-              if (ownsSpeech(owner)) {
-                update(value);
-              }
-            };
           subscriptionsRef.current = [
-            session.addOnStateChangedListener(ifOwner(setState)),
-            session.addOnProgressChangedListener(ifOwner(setProgress)),
-            session.addOnErrorListener(ifOwner(setError)),
-            session.addOnSleepTimerChangedListener(ifOwner(setSleepTimerState)),
+            session.addOnStateChangedListener(setState),
+            session.addOnProgressChangedListener(setProgress),
+            session.addOnErrorListener(setError),
           ];
           return session;
         })
@@ -90,90 +54,46 @@ export const useTtsSession = () => {
         });
     }
     return sessionPromiseRef.current;
-  }, []);
+  }, [stopOnUnmount]);
 
   const run = useCallback(
     async (operation: (session: TtsSession) => Promise<void>) => {
-      if (!ownsSpeech(ownerRef.current)) {
-        return false;
-      }
       try {
         setError(null);
         await operation(await ensureSession());
-        return true;
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause));
-        return false;
       }
     },
     [ensureSession],
   );
 
-  const loadQueue = useCallback(
+  const loadAndPlay = useCallback(
     async (
       queue: string[],
       startIndex: number,
       metadata: TtsMetadata,
       settings: TtsSettings,
-      options: {
-        autoplay: boolean;
-        expectContinuation: boolean;
-        canContinue?: () => boolean;
-      },
     ) => {
       if (queue.length === 0) {
         setError('No readable paragraphs were found in this chapter.');
-        return false;
+        return;
       }
-      const loadGeneration = ++loadGenerationRef.current;
-      takeSpeech(ownerRef.current);
-      let completed = false;
-      const succeeded = await run(async session => {
+      await run(async session => {
         await session.load(
-          queue.map((text, index) => ({ id: String(index), text })),
+          toTtsParagraphs(queue),
           startIndex,
           metadata,
           settings,
-          { expectContinuation: options.expectContinuation },
         );
-        if (loadGeneration !== loadGenerationRef.current) {
-          return;
-        }
-        if (options.canContinue?.() === false) {
-          await session.stop();
-          return;
-        }
-        if (options.autoplay) {
-          await session.play();
-        }
-        completed = true;
+        await session.play();
       });
-      return succeeded && completed;
     },
     [run],
   );
 
-  const loadAndPlay = useCallback(
-    (
-      queue: string[],
-      startIndex: number,
-      metadata: TtsMetadata,
-      settings: TtsSettings,
-      expectContinuation = false,
-    ) =>
-      loadQueue(queue, startIndex, metadata, settings, {
-        autoplay: true,
-        expectContinuation,
-      }),
-    [loadQueue],
-  );
-
   const command = useCallback(
     (nextCommand: TtsCommand) => {
-      if (nextCommand === 'stop' && speechOwner === ownerRef.current) {
-        // Stopped speech has no owner, so another reader can control it.
-        speechOwner = null;
-      }
       void run(session => {
         switch (nextCommand) {
           case 'next':
@@ -210,29 +130,7 @@ export const useTtsSession = () => {
     [run],
   );
 
-  const setSleepTimer = useCallback(
-    (config: TtsSleepTimerConfig) => {
-      void run(session => session.setSleepTimer(config));
-    },
-    [run],
-  );
-
-  const cancelSleepTimer = useCallback(() => {
-    void run(session => session.cancelSleepTimer());
-  }, [run]);
-
   useEffect(() => {
-    const owner = ownerRef.current;
-    const onSpeechOwnerChange = () => {
-      if (speechOwner !== owner) {
-        // Another hook loaded speech, so this one shows none.
-        loadGenerationRef.current += 1;
-        setState('idle');
-        setProgress(initialProgress);
-        setSleepTimerState(initialSleepTimer);
-      }
-    };
-    speechOwnerListeners.add(onSpeechOwnerChange);
     void ensureSession().catch(cause => {
       if (mountedRef.current) {
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -240,30 +138,25 @@ export const useTtsSession = () => {
     });
     return () => {
       mountedRef.current = false;
-      speechOwnerListeners.delete(onSpeechOwnerChange);
       subscriptionsRef.current.forEach(subscription => subscription.remove());
       subscriptionsRef.current = [];
-      if (sessionRef.current && ownsSpeech(owner)) {
+      // The session is app-wide: leaving the reader keeps playback going.
+      // Only throwaway previews (settings screen) stop it.
+      if (sessionRef.current && stopOnUnmount) {
         void sessionRef.current.stop();
-      }
-      if (speechOwner === owner) {
-        speechOwner = null;
       }
       sessionRef.current = null;
     };
-  }, [ensureSession]);
+  }, [ensureSession, stopOnUnmount]);
 
   return {
     command,
     error,
-    cancelSleepTimer,
-    loadQueue,
+    getSession: ensureSession,
     loadAndPlay,
     progress,
     seekTo,
     state,
-    setSleepTimer,
-    sleepTimer,
     updateSettings,
   };
 };

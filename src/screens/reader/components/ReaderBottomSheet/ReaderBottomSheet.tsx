@@ -30,6 +30,10 @@ import ReaderTextAlignSelector from './ReaderTextAlignSelector';
 import ReaderValueChange from './ReaderValueChange';
 import ReaderFontPicker from './ReaderFontPicker';
 import TTSTab from './TTSTab';
+import { ChapterContextBridge, useChapterContext } from '../../ChapterContext';
+import CleanTab from './CleanTab';
+import SwipeDistanceSlider from './SwipeDistanceSlider';
+import BubblePositionPicker from './BubblePositionPicker';
 import { StringMap } from '@i18n/types';
 
 type TabViewLabelProps = {
@@ -219,8 +223,33 @@ const GeneralTab = React.memo(({ scrollRef }: TabProps) => {
             </React.Fragment>
           );
         }
+        if (item.key === 'swipeGestures') {
+          return (
+            <React.Fragment key={item.key}>
+              {renderPreference(item)}
+              {settings.swipeGestures ? (
+                <SwipeDistanceSlider
+                  value={settings.swipeDistance}
+                  onChange={swipeDistance =>
+                    setChapterGeneralSettings({ swipeDistance })
+                  }
+                  theme={theme}
+                />
+              ) : null}
+            </React.Fragment>
+          );
+        }
         return renderPreference(item);
       })}
+      {settings.TTSEnable !== false ? (
+        <BubblePositionPicker
+          value={settings.ttsBubblePosition}
+          onChange={ttsBubblePosition =>
+            setChapterGeneralSettings({ ttsBubblePosition })
+          }
+          theme={theme}
+        />
+      ) : null}
     </ScrollView>
   );
 });
@@ -232,6 +261,7 @@ interface ReaderBottomSheetV2Props {
 const routes = [
   { key: 'readerTab', title: getString('readerSettings.title') },
   { key: 'generalTab', title: getString('generalSettings') },
+  { key: 'cleanTab', title: 'Clean' },
   { key: 'ttsTab', title: 'TTS' },
 ];
 
@@ -245,6 +275,8 @@ const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
   const theme = useTheme();
   const { reduceAppAnimations = false } = useAppSettings();
   const layout = useWindowDimensions();
+  // Read here (inside the reader tree) and bridged into the sheet portal.
+  const chapterContext = useChapterContext();
 
   const tabHeaderColor = theme.surfaceContainerLow ?? theme.surface;
 
@@ -259,6 +291,8 @@ const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
           return <ReaderTab scrollRef={scrollRef} />;
         case 'generalTab':
           return <GeneralTab scrollRef={scrollRef} />;
+        case 'cleanTab':
+          return <CleanTab scrollRef={scrollRef} />;
         default:
           return <TTSTab scrollRef={scrollRef} />;
       }
@@ -296,6 +330,7 @@ const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
       snapPoints={SNAP_POINTS}
       scrollableRef={scrollableRef}
     >
+      <ChapterContextBridge value={chapterContext}>
       <SheetTabView
         animationEnabled={!reduceAppAnimations}
         commonOptions={{
@@ -311,6 +346,7 @@ const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
         lazy
         renderLazyPlaceholder={renderLazyPlaceholder}
       />
+      </ChapterContextBridge>
     </BottomSheet>
   );
 };

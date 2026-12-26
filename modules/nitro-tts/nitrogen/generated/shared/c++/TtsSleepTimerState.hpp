@@ -32,7 +32,6 @@
 namespace margelo::nitro::nitrotts { enum class TtsSleepTimerMode; }
 
 #include "TtsSleepTimerMode.hpp"
-#include <optional>
 
 namespace margelo::nitro::nitrotts {
 
@@ -42,14 +41,13 @@ namespace margelo::nitro::nitrotts {
   struct TtsSleepTimerState final {
   public:
     bool active     SWIFT_PRIVATE;
-    bool expired     SWIFT_PRIVATE;
-    std::optional<TtsSleepTimerMode> mode     SWIFT_PRIVATE;
-    std::optional<double> remainingSeconds     SWIFT_PRIVATE;
-    std::optional<double> remainingChapters     SWIFT_PRIVATE;
+    TtsSleepTimerMode mode     SWIFT_PRIVATE;
+    double remainingMs     SWIFT_PRIVATE;
+    double remainingChapters     SWIFT_PRIVATE;
 
   public:
     TtsSleepTimerState() = default;
-    explicit TtsSleepTimerState(bool active, bool expired, std::optional<TtsSleepTimerMode> mode, std::optional<double> remainingSeconds, std::optional<double> remainingChapters): active(active), expired(expired), mode(mode), remainingSeconds(remainingSeconds), remainingChapters(remainingChapters) {}
+    explicit TtsSleepTimerState(bool active, TtsSleepTimerMode mode, double remainingMs, double remainingChapters): active(active), mode(mode), remainingMs(remainingMs), remainingChapters(remainingChapters) {}
 
   public:
     friend bool operator==(const TtsSleepTimerState& lhs, const TtsSleepTimerState& rhs) = default;
@@ -66,19 +64,17 @@ namespace margelo::nitro {
       jsi::Object obj = arg.asObject(runtime);
       return margelo::nitro::nitrotts::TtsSleepTimerState(
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "active"))),
-        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "expired"))),
-        JSIConverter<std::optional<margelo::nitro::nitrotts::TtsSleepTimerMode>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "mode"))),
-        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingSeconds"))),
-        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingChapters")))
+        JSIConverter<margelo::nitro::nitrotts::TtsSleepTimerMode>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "mode"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingMs"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingChapters")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::nitrotts::TtsSleepTimerState& arg) {
       jsi::Object obj(runtime);
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "active"), JSIConverter<bool>::toJSI(runtime, arg.active));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "expired"), JSIConverter<bool>::toJSI(runtime, arg.expired));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "mode"), JSIConverter<std::optional<margelo::nitro::nitrotts::TtsSleepTimerMode>>::toJSI(runtime, arg.mode));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "remainingSeconds"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.remainingSeconds));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "remainingChapters"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.remainingChapters));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "mode"), JSIConverter<margelo::nitro::nitrotts::TtsSleepTimerMode>::toJSI(runtime, arg.mode));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "remainingMs"), JSIConverter<double>::toJSI(runtime, arg.remainingMs));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "remainingChapters"), JSIConverter<double>::toJSI(runtime, arg.remainingChapters));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -90,10 +86,9 @@ namespace margelo::nitro {
         return false;
       }
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "active")))) return false;
-      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "expired")))) return false;
-      if (!JSIConverter<std::optional<margelo::nitro::nitrotts::TtsSleepTimerMode>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "mode")))) return false;
-      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingSeconds")))) return false;
-      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingChapters")))) return false;
+      if (!JSIConverter<margelo::nitro::nitrotts::TtsSleepTimerMode>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "mode")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingMs")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "remainingChapters")))) return false;
       return true;
     }
   };

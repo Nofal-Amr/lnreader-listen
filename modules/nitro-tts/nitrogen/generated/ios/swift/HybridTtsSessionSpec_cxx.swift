@@ -125,9 +125,9 @@ open class HybridTtsSessionSpec_cxx {
 
   // Methods
   @inline(__always)
-  public final func load(paragraphs: bridge.std__vector_TtsParagraph_, initialIndex: Double, metadata: TtsMetadata, settings: TtsSettings, options: TtsLoadOptions) -> bridge.Result_std__shared_ptr_Promise_void___ {
+  public final func load(paragraphs: bridge.std__vector_TtsParagraph_, initialIndex: Double, metadata: TtsMetadata, settings: TtsSettings) -> bridge.Result_std__shared_ptr_Promise_void___ {
     do {
-      let __result = try self.__implementation.load(paragraphs: paragraphs.map({ __item in __item }), initialIndex: initialIndex, metadata: metadata, settings: settings, options: options)
+      let __result = try self.__implementation.load(paragraphs: paragraphs.map({ __item in __item }), initialIndex: initialIndex, metadata: metadata, settings: settings)
       let __resultCpp = { () -> bridge.std__shared_ptr_Promise_void__ in
         let __promise = bridge.create_std__shared_ptr_Promise_void__()
         let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_void__(__promise)
@@ -296,9 +296,47 @@ open class HybridTtsSessionSpec_cxx {
   }
   
   @inline(__always)
-  public final func setSleepTimer(config: TtsSleepTimerConfig) -> bridge.Result_std__shared_ptr_Promise_void___ {
+  public final func appendChapter(chapter: TtsChapter) -> bridge.Result_std__shared_ptr_Promise_void___ {
     do {
-      let __result = try self.__implementation.setSleepTimer(config: config)
+      let __result = try self.__implementation.appendChapter(chapter: chapter)
+      let __resultCpp = { () -> bridge.std__shared_ptr_Promise_void__ in
+        let __promise = bridge.create_std__shared_ptr_Promise_void__()
+        let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_void__(__promise)
+        __result
+          .then({ __result in __promiseHolder.resolve() })
+          .catch({ __error in __promiseHolder.reject(__error.toCpp()) })
+        return __promise
+      }()
+      return bridge.create_Result_std__shared_ptr_Promise_void___(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__shared_ptr_Promise_void___(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func clearUpcoming() -> bridge.Result_std__shared_ptr_Promise_void___ {
+    do {
+      let __result = try self.__implementation.clearUpcoming()
+      let __resultCpp = { () -> bridge.std__shared_ptr_Promise_void__ in
+        let __promise = bridge.create_std__shared_ptr_Promise_void__()
+        let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_void__(__promise)
+        __result
+          .then({ __result in __promiseHolder.resolve() })
+          .catch({ __error in __promiseHolder.reject(__error.toCpp()) })
+        return __promise
+      }()
+      return bridge.create_Result_std__shared_ptr_Promise_void___(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__shared_ptr_Promise_void___(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func setSleepTimer(timer: TtsSleepTimer) -> bridge.Result_std__shared_ptr_Promise_void___ {
+    do {
+      let __result = try self.__implementation.setSleepTimer(timer: timer)
       let __resultCpp = { () -> bridge.std__shared_ptr_Promise_void__ in
         let __promise = bridge.create_std__shared_ptr_Promise_void__()
         let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_void__(__promise)
@@ -330,6 +368,40 @@ open class HybridTtsSessionSpec_cxx {
     } catch (let __error) {
       let __exceptionPtr = __error.toCpp()
       return bridge.create_Result_std__shared_ptr_Promise_void___(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func addOnSleepTimerChangedListener(listener: bridge.Func_void_TtsSleepTimerState) -> bridge.Result_ListenerSubscription_ {
+    do {
+      let __result = try self.__implementation.addOnSleepTimerChangedListener(listener: { () -> (TtsSleepTimerState) -> Void in
+        let __wrappedFunction = bridge.wrap_Func_void_TtsSleepTimerState(listener)
+        return { (__state: TtsSleepTimerState) -> Void in
+          __wrappedFunction.call(__state)
+        }
+      }())
+      let __resultCpp = __result
+      return bridge.create_Result_ListenerSubscription_(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_ListenerSubscription_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func addOnChapterChangedListener(listener: bridge.Func_void_std__string) -> bridge.Result_ListenerSubscription_ {
+    do {
+      let __result = try self.__implementation.addOnChapterChangedListener(listener: { () -> (String) -> Void in
+        let __wrappedFunction = bridge.wrap_Func_void_std__string(listener)
+        return { (__chapterId: String) -> Void in
+          __wrappedFunction.call(std.string(__chapterId))
+        }
+      }())
+      let __resultCpp = __result
+      return bridge.create_Result_ListenerSubscription_(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_ListenerSubscription_(__exceptionPtr)
     }
   }
   
@@ -374,23 +446,6 @@ open class HybridTtsSessionSpec_cxx {
         let __wrappedFunction = bridge.wrap_Func_void_std__string(listener)
         return { (__message: String) -> Void in
           __wrappedFunction.call(std.string(__message))
-        }
-      }())
-      let __resultCpp = __result
-      return bridge.create_Result_ListenerSubscription_(__resultCpp)
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_ListenerSubscription_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func addOnSleepTimerChangedListener(listener: bridge.Func_void_TtsSleepTimerState) -> bridge.Result_ListenerSubscription_ {
-    do {
-      let __result = try self.__implementation.addOnSleepTimerChangedListener(listener: { () -> (TtsSleepTimerState) -> Void in
-        let __wrappedFunction = bridge.wrap_Func_void_TtsSleepTimerState(listener)
-        return { (__state: TtsSleepTimerState) -> Void in
-          __wrappedFunction.call(__state)
         }
       }())
       let __resultCpp = __result

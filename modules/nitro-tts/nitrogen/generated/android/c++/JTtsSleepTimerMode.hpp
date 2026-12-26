@@ -42,9 +42,12 @@ namespace margelo::nitro::nitrotts {
     static jni::alias_ref<JTtsSleepTimerMode> fromCpp(TtsSleepTimerMode value) {
       static const auto clazz = javaClassStatic();
       switch (value) {
-        case TtsSleepTimerMode::DURATION:
-          static const auto fieldDURATION = clazz->getStaticField<JTtsSleepTimerMode>("DURATION");
-          return clazz->getStaticFieldValue(fieldDURATION);
+        case TtsSleepTimerMode::MINUTES:
+          static const auto fieldMINUTES = clazz->getStaticField<JTtsSleepTimerMode>("MINUTES");
+          return clazz->getStaticFieldValue(fieldMINUTES);
+        case TtsSleepTimerMode::ENDOFCHAPTER:
+          static const auto fieldENDOFCHAPTER = clazz->getStaticField<JTtsSleepTimerMode>("ENDOFCHAPTER");
+          return clazz->getStaticFieldValue(fieldENDOFCHAPTER);
         case TtsSleepTimerMode::CHAPTERS:
           static const auto fieldCHAPTERS = clazz->getStaticField<JTtsSleepTimerMode>("CHAPTERS");
           return clazz->getStaticFieldValue(fieldCHAPTERS);

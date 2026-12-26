@@ -16,3 +16,10 @@
 
 ## First hotfix
 The r30 browser-only branch is independent of the migration so it can be tested early. Type-check and 11 targeted Jest tests passed locally; lint exited successfully with warnings. No Android runtime/physical-device verification yet. The integration branch remains an upstream baseline, not a finished merged app.
+
+## Draft integration checkpoint (not a release)
+- Merged the r30 OLED browser branch into the upstream 2.1.5 baseline, manually reconciling conflicting paths.
+- Kept upstream platform and reader changes, fork application identity and TTS contract; regenerated the Nitro bridge with the upgraded generator. Reapplied the WebView ad-block patch to 14.0.1 (patch context check passed; lockfile updated).
+- Added quick sleep-timer start (5/10 minutes among other presets), extend (+5/+10 from remaining time), and direct links from reader, player and browser.
+- TypeScript checks and focused reader/sleep-dialog tests (26 tests) passed in the working tree before final native build verification. No device testing or APK verification yet. Do not merge or release until native build, migration tests, complete regression run, and actual two-phone usage pass.
+- Sync and desktop work are still planned, not implemented. Fixed-control burn-in risks in the normal reader require device validation and a dedicated OLED pass.

@@ -515,6 +515,74 @@ const TTSController = () => {
     return true;
   };
 
+  // Remember where the reader dragged the bubble. The start position comes
+  // from the "Bubble start position" setting; changing that setting forgets
+  // the dragged spot so the new start position applies.
+  // v2: older saved spots sat under the top bar, so they are not reused.
+  const POSITION_KEY = 'lnl.ttsControllerPosition.v2';
+  const bubblePreset = () =>
+    reader.generalSettings.val.ttsBubblePosition || 'top-left';
+  const saveControllerPosition = () => {
+    try {
+      const bounds = controllerElement.getBoundingClientRect();
+      localStorage.setItem(
+        POSITION_KEY,
+        JSON.stringify({
+          left: bounds.left,
+          top: bounds.top,
+          preset: bubblePreset(),
+        }),
+      );
+    } catch (e) {}
+  };
+  const placeAtPreset = preset => {
+    const bounds = controllerElement.getBoundingClientRect();
+    const [row, side] = preset.split('-');
+    // Clear of the reader's top bar (status bar + title bar) and of the
+    // bottom bar with the progress slider, so the bars never cover it.
+    const statusBar =
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--StatusBar-currentHeight',
+        ),
+      ) || 24;
+    const top =
+      row === 'bottom'
+        ? window.innerHeight - bounds.height - 190
+        : row === 'middle'
+        ? (window.innerHeight - bounds.height) / 2
+        : statusBar + 84;
+    const left = side === 'right' ? window.innerWidth - bounds.width - 12 : 12;
+    controllerElement.style.left = left + 'px';
+    controllerElement.style.top = top + 'px';
+  };
+  const restoreControllerPosition = () => {
+    try {
+      controllerElement ??= document.getElementById('TTS-Controller');
+      if (!controllerElement) return;
+      const preset = bubblePreset();
+      const saved = JSON.parse(localStorage.getItem(POSITION_KEY) || 'null');
+      if (saved && (saved.preset || 'top-left') === preset) {
+        controllerElement.style.left = saved.left + 'px';
+        controllerElement.style.top = saved.top + 'px';
+      } else {
+        placeAtPreset(preset);
+      }
+      controllerElement.style.right = 'auto';
+      controllerElement.style.bottom = 'auto';
+      clampControllerToViewport();
+    } catch (e) {}
+  };
+  setTimeout(restoreControllerPosition, 0);
+  let lastPreset = null;
+  van.derive(() => {
+    const preset = bubblePreset();
+    if (lastPreset !== null && preset !== lastPreset) {
+      setTimeout(restoreControllerPosition, 0);
+    }
+    lastPreset = preset;
+  });
+
   const clampControllerToViewport = () => {
     const bounds = controllerElement.getBoundingClientRect();
     placeController(bounds.left, bounds.top, bounds.width, bounds.height);
@@ -580,6 +648,7 @@ const TTSController = () => {
 
   const endDrag = e => {
     stopEvent(e);
+    saveControllerPosition();
     controllerElement.classList.remove('active');
     controllerElement.style.transition = '';
 
@@ -625,6 +694,7 @@ const TTSController = () => {
     }
     lastBubbleTouchEnd = Date.now();
     finishBubbleDrag();
+    if (!shouldExpand) saveControllerPosition();
     if (shouldExpand) {
       setCollapsed(false);
     }

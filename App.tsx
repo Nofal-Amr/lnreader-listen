@@ -21,6 +21,7 @@ import Main from './src/navigators/Main';
 import { useInitDatabase } from '@database/db';
 import { useInitializeAppServices } from '@hooks/common/useInitializeAppServices';
 import { useSecureScreen } from '@hooks/common/useSecureScreen';
+import { seedDefaultRepository } from '@database/seedDefaultRepository';
 import { opSqliteAdapter } from './src/rozenite/opSqliteAdapter';
 import { useRozeniteSqlitePlugin } from '@rozenite/sqlite-plugin';
 import { ThemeProvider, useTheme } from '@hooks/persisted/useTheme';
@@ -81,6 +82,10 @@ const Application = () => {
   const { success: databaseReady, error: databaseError } = useInitDatabase();
   const { ready: servicesReady, error: servicesError } =
     useInitializeAppServices(Boolean(databaseReady));
+
+  useEffect(() => {
+    if (databaseReady) void seedDefaultRepository().catch(() => undefined);
+  }, [databaseReady]);
 
   // On success the splash stays up until the library has loaded (see
   // `HideSplashWhenLibraryReady`), so the first frame shown is the real one.

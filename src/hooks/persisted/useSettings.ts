@@ -6,8 +6,10 @@ import {
   LibrarySortOrder,
   resolveLibraryFilters,
 } from '@screens/library/constants/constants';
-import { TtsEngine, TtsVoice } from '@modules/nitro-tts';
+import type { TtsEngine, TtsSkipUnit, TtsVoice } from '@modules/nitro-tts';
 import type { TtsControllerPosition } from '@screens/reader/utils/ttsControllerPosition';
+import type { CleanerOptions } from '@services/listen/cleaner/cleanChapterHtml';
+import type { SpeechRuleSettings } from '@services/listen/speechRules';
 import { useMMKVObject } from 'react-native-mmkv';
 import { useEffect, useMemo } from 'react';
 import { getMMKVObject } from '@utils/mmkv/mmkv';
@@ -17,6 +19,13 @@ import type {
   AutomaticBackupInterval,
   AutomaticLibraryUpdateInterval,
 } from '@services/backgroundTasks';
+
+/** A pinned engine + voice for one-tap switching in the player. */
+export interface TtsFavourite {
+  engine?: TtsEngine;
+  voice?: TtsVoice;
+  label: string;
+}
 
 export const APP_SETTINGS = 'APP_SETTINGS';
 
@@ -219,11 +228,23 @@ export const getLibraryDefaultCategoryId = (): number | undefined => {
     : undefined;
 };
 
+export type TtsBubblePosition =
+  | 'top-left'
+  | 'top-right'
+  | 'middle-left'
+  | 'middle-right'
+  | 'bottom-left'
+  | 'bottom-right';
+
 export interface ChapterGeneralSettings {
   keepScreenOn: boolean;
   fullScreenMode: boolean;
   pageReader: boolean;
   swipeGestures: boolean;
+  /** Share of the screen width a swipe must travel to change chapter. */
+  swipeDistance?: number;
+  /** Where the read-aloud bubble starts, e.g. "top-left" or "middle-right". */
+  ttsBubblePosition?: TtsBubblePosition;
   showScrollPercentage: boolean;
   useVolumeButtons: boolean;
   volumeButtonsOffset: number | null;
@@ -271,6 +292,26 @@ export interface ChapterReaderSettings {
      * the button, in which case the CSS default applies.
      */
     controllerPosition?: TtsControllerPosition;
+    pauseCommaMs?: number;
+    pauseSentenceMs?: number;
+    pauseParagraphMs?: number;
+    pauseChapterMs?: number;
+    rewindUnit?: TtsSkipUnit;
+    forwardUnit?: TtsSkipUnit;
+    mixWithOthers?: boolean;
+    /** Swap mid-paragraph full stops for a shorter stop (see shortenFullStops). */
+    shortFullStops?: boolean;
+    /** Show the novel cover in the playback notification (default on). */
+    notificationCover?: boolean;
+    autoPauseMinutes?: number;
+    shakeToExtend?: boolean;
+    favourites?: TtsFavourite[];
+    azureKey?: string;
+    /** Failsafe: playback settings ignore taps until unlocked. */
+    playbackLocked?: boolean;
+    azureRegion?: string;
+    cleaner?: Partial<CleanerOptions>;
+    speech?: Partial<SpeechRuleSettings>;
   };
   epubLocation: string;
   epubUseAppTheme: boolean;
@@ -368,6 +409,8 @@ export const initialChapterGeneralSettings: ChapterGeneralSettings = {
   fullScreenMode: true,
   pageReader: false,
   swipeGestures: false,
+  swipeDistance: 0.4,
+  ttsBubblePosition: 'top-left',
   showScrollPercentage: true,
   useVolumeButtons: false,
   volumeButtonsOffset: null,
@@ -386,12 +429,12 @@ export const initialChapterGeneralSettings: ChapterGeneralSettings = {
 };
 
 export const initialChapterReaderSettings: ChapterReaderSettings = {
-  theme: '#292832',
-  textColor: '#CCCCCC',
-  textSize: 16,
-  textAlign: 'left',
+  theme: '#c8d6e1',
+  textColor: '#1a1a1a',
+  textSize: 24,
+  textAlign: 'justify',
   padding: 16,
-  fontFamily: '',
+  fontFamily: 'roboto',
   lineHeight: 1.5,
   customCSS: '',
   customJS: '',

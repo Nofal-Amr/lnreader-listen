@@ -275,7 +275,15 @@ window.tts = new (function () {
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
-      .replace(/\s*([.,!?;:])\s*/g, '$1 ')
+      .replace(/\s*([.,!?;:])\s*/g, (match, mark, offset, all) =>
+        // Keep numbers whole: "30,000", "3.5", "10:30" (no space added).
+        // Must match normalizeTtsText in extractTtsParagraphs.ts.
+        match === mark &&
+        /\d/.test(all[offset - 1] ?? '') &&
+        /\d/.test(all[offset + 1] ?? '')
+          ? mark
+          : `${mark} `,
+      )
       .trim();
 
     const dashOnlyText = normalized.replace(/\s/g, '');
@@ -370,10 +378,11 @@ window.tts = new (function () {
     const startElement = element ?? reader.chapterElement;
     this.initializeQueueFromChapter();
 
+    // No paragraph given: start where the reader is looking, not at the top.
     const requestedIndex =
       element && element !== reader.chapterElement
         ? this.allReadableElements.indexOf(startElement)
-        : 0;
+        : this.firstVisibleIndex();
     const startIndex = requestedIndex >= 0 ? requestedIndex : 0;
 
     this.reading = this.started;
@@ -385,6 +394,52 @@ window.tts = new (function () {
         startIndex,
       },
     });
+  };
+
+  // Index this chapter's readable elements without starting speech: native
+  // TTS already moved into this chapter on its own (screen-off auto-advance)
+  // and only needs the highlight to follow.
+  this.attach = () => {
+    const readableEntries = this.getAllReadableElements(reader.chapterElement)
+      .map(readableElement => ({
+        element: readableElement,
+        text: this.normalizeText(readableElement.innerText),
+      }))
+      .filter(entry => !!entry.text);
+    this.allReadableElements = readableEntries.map(entry => entry.element);
+    this.totalElements = this.allReadableElements.length;
+    this.textQueue = readableEntries.map(entry => entry.text);
+    this.started = this.totalElements > 0;
+  };
+
+  this.firstVisibleIndex = () => {
+    const height = window.innerHeight || document.documentElement.clientHeight;
+    const index = this.allReadableElements.findIndex(el => {
+      const rect = el.getBoundingClientRect();
+      if (reader.generalSettings.val.pageReader) {
+        return rect.right > 0 && rect.left < window.innerWidth;
+      }
+      return rect.bottom > 40 && rect.top < height;
+    });
+    return index >= 0 ? index : 0;
+  };
+
+  // Double-tap a paragraph: read aloud from there.
+  this.readFrom = target => {
+    let el = target;
+    while (el && el !== reader.chapterElement && !this.readable(el)) {
+      el = el.parentElement;
+    }
+    if (!el || el === reader.chapterElement) return;
+    if (this.started) {
+      const index = this.allReadableElements.indexOf(el);
+      if (index >= 0) {
+        this.seekTo(index);
+        if (!this.reading) this.resume();
+        return;
+      }
+    }
+    this.start(el);
   };
 
   // Get all readable elements in order
@@ -466,7 +521,7 @@ window.tts = new (function () {
     if (progress) progress.textContent = '';
   };
 
-  this.setActiveIndex = index => {
+  this.setActiveIndex = (index, spokenText) => {
     const hasActiveSession =
       this.playbackState === 'loading' ||
       this.playbackState === 'playing' ||
@@ -478,7 +533,22 @@ window.tts = new (function () {
       this.initializeQueueFromChapter();
     }
     if (!this.allReadableElements.length) return;
-    const targetIndex = Math.max(0, Math.min(index, this.totalElements - 1));
+    let targetIndex = Math.max(0, Math.min(index, this.totalElements - 1));
+    // Prefer the paragraph whose text is the one being spoken, nearest to
+    // the given index, in case the page and the voice disagree on numbering.
+    const want = spokenText ? this.normalizeText(spokenText) : '';
+    if (want && this.textQueue[targetIndex] !== want) {
+      let best = -1;
+      this.textQueue.forEach((text, i) => {
+        if (
+          text === want &&
+          (best < 0 || Math.abs(i - index) < Math.abs(best - index))
+        ) {
+          best = i;
+        }
+      });
+      if (best >= 0) targetIndex = best;
+    }
     this.currentElement?.classList?.remove('highlight');
     this.currentElement = this.allReadableElements[targetIndex];
     this.elementsRead = targetIndex + 1;
@@ -591,6 +661,9 @@ window.tts = new (function () {
       rect.left < window.innerWidth &&
       rect.right > 0;
 
+    // A paragraph taller than the screen that is already showing: leave the
+    // scroll alone, or every new sentence would jump back to its first line.
+    if (isPartiallyVisible && rect.height > windowHeight * 0.8) return;
     // Only scroll if element is not visible or barely visible
     if (!isPartiallyVisible || rect.top < 0 || rect.bottom > windowHeight) {
       // Check scrollToTop setting (default to true for better reading experience)
@@ -621,6 +694,14 @@ window.tts = new (function () {
     this.rewind();
   };
 })();
+
+// Double-tap any paragraph to read aloud from it.
+document.addEventListener('dblclick', e => {
+  if (reader.generalSettings.val.TTSEnable === false) return;
+  if (e.target?.closest?.('#TTS-Controller')) return;
+  window.getSelection()?.removeAllRanges();
+  tts.readFrom(e.target);
+});
 
 // Watch for TTSEnable changes and stop TTS when disabled
 van.derive(() => {
@@ -1481,7 +1562,8 @@ window.addEventListener('load', () => {
     if (
       reader.generalSettings.val.swipeGestures &&
       Math.abs(diffX) > Math.abs(diffY) * 2 &&
-      Math.abs(diffX) > 180
+      Math.abs(diffX) >
+        (reader.generalSettings.val.swipeDistance || 0.4) * window.innerWidth
     ) {
       if (diffX < 0 && this.initialX >= window.innerWidth / 2) {
         e.preventDefault();

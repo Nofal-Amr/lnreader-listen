@@ -16,8 +16,9 @@ import com.facebook.proguard.annotations.DoNotStrip
 @DoNotStrip
 @Keep
 enum class TtsSleepTimerMode(@DoNotStrip @Keep val value: Int) {
-  DURATION(0),
-  CHAPTERS(1);
+  MINUTES(0),
+  ENDOFCHAPTER(1),
+  CHAPTERS(2);
 
   companion object
 }

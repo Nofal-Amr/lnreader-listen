@@ -37,16 +37,23 @@ import { showToast } from '@utils/showToast';
 import { useChapterContext } from '../ChapterContext';
 import { ReaderSearchResult } from '../types';
 import { useTtsSession } from '../hooks/useTtsSession';
+import TtsSleepTimerDialog from './TtsSleepTimerDialog';
+import { useSleepTimer } from '@services/listen/useSleepTimer';
 import useNovelLinkNavigation from '../hooks/useNovelLinkNavigation';
-import type { TtsSettings } from '@modules/nitro-tts';
+import { listenQueue } from '@services/listen/ListenQueue';
+import { notificationCoverUri } from '@services/listen/notificationCover';
+import { setNowPlaying, usePlayerStore } from '@services/listen/playerStore';
+import {
+  areTtsSettingsEqual,
+  toNativeTtsSettings,
+} from '@services/listen/ttsSettings';
+import { getChapter as getDbChapter } from '@database/queries/ChapterQueries';
 import { ChapterInfo } from '@database/types';
 import { Dialog } from '@components/Dialog';
 import { TextInput } from 'react-native-paper';
 import useCustomCode from './Hooks/useCustomCode';
 import useTextModifications from './Hooks/useTextModifications';
-import { buildTtsQueueFromHtml } from '../utils/ttsQueue';
 import { applyTextModifications } from '@utils/customCode';
-import TtsSleepTimerDialog from './TtsSleepTimerDialog';
 import {
   ChapterPayload,
   ReaderShellKey,
@@ -84,6 +91,18 @@ type WebViewReaderProps = {
   searchTextRef: React.MutableRefObject<string>;
 };
 
+/**
+ * The text native TTS is speaking, as a JS literal for the WebView. The page
+ * matches it against its own paragraphs, so the highlight stays on the right
+ * one even if the page and the voice count paragraphs slightly differently.
+ */
+const spokenText = (chapterId: number, index: number) => {
+  const player = usePlayerStore.getState();
+  const text =
+    player.chapter?.id === chapterId ? player.paragraphs[index] : undefined;
+  return JSON.stringify(text ?? null);
+};
+
 const onLogMessage = (payload: { nativeEvent: { data: string } }) => {
   const dataPayload = JSON.parse(payload.nativeEvent.data);
   if (dataPayload) {
@@ -93,32 +112,6 @@ const onLogMessage = (payload: { nativeEvent: { data: string } }) => {
     }
   }
 };
-
-/** Checks whether two TTS settings objects are equal */
-const areTTSSettingsEqual = (
-  a: ChapterReaderSettings['tts'],
-  b: ChapterReaderSettings['tts'],
-) => {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return (
-    a.rate === b.rate &&
-    a.pitch === b.pitch &&
-    a.autoPageAdvance === b.autoPageAdvance &&
-    a.scrollToTop === b.scrollToTop &&
-    a.voice?.identifier === b.voice?.identifier &&
-    a.engine?.name === b.engine?.name
-  );
-};
-
-const toNativeTtsSettings = (
-  settings: ChapterReaderSettings['tts'],
-): TtsSettings => ({
-  engineName: settings?.engine?.name,
-  voiceIdentifier: settings?.voice?.identifier,
-  rate: settings?.rate ?? 1,
-  pitch: settings?.pitch ?? 1,
-});
 
 /**
  * The adjacent chapters are resolved after the chapter itself is on screen, so
@@ -223,6 +216,7 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     onUserInteraction,
     isTTSReadingRef,
     refetch,
+    getChapter,
   } = useChapterContext();
   const theme = useTheme();
   const openNovelLink = useNovelLinkNavigation(novel);
@@ -243,36 +237,39 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
   );
   const nextChapterScreenVisible = useRef<boolean>(false);
   const autoStartTTSRef = useRef<boolean>(false);
-  const ttsChapterTransitionRef = useRef(false);
-  const ttsTransitionInFlightRef = useRef(false);
-  const ttsTransitionGenerationRef = useRef(0);
-  const mountedRef = useRef(true);
   const activeChapterIdRef = useRef(chapter.id);
   const adjacentChapterScriptRef = useRef(buildAdjacentChapterScript());
   const {
     command: runTtsCommand,
-    cancelSleepTimer,
-    loadQueue,
+    getSession,
     loadAndPlay,
     progress: ttsProgress,
     seekTo: seekTts,
     state: ttsState,
-    setSleepTimer,
-    sleepTimer,
     updateSettings: updateTtsSettings,
   } = useTtsSession();
 
+  const sleep = useSleepTimer();
+  const [sleepTimerDialogVisible, setSleepTimerDialogVisible] = useState(false);
   const cancelTtsTransition = useCallback(() => {
-    ttsTransitionGenerationRef.current += 1;
-    ttsTransitionInFlightRef.current = false;
-    ttsChapterTransitionRef.current = false;
     autoStartTTSRef.current = false;
   }, []);
-
   const stopTts = useCallback(() => {
     cancelTtsTransition();
+    listenQueue.stop();
     runTtsCommand('stop');
   }, [cancelTtsTransition, runTtsCommand]);
+
+  useEffect(() => {
+    webViewRef.current?.injectJavaScript(
+      `window.tts?.setSleepTimerState?.(${JSON.stringify({
+        active: sleep.state.active,
+        mode: sleep.state.mode === 'minutes' ? 'duration' : 'chapters',
+        remainingSeconds: Math.ceil(sleep.state.remainingMs / 1000),
+        remainingChapters: sleep.state.remainingChapters,
+      })}); true;`,
+    );
+  }, [sleep.state, webViewRef]);
 
   const linkHandlers = () =>
     createReaderLinkHandlers({
@@ -290,16 +287,6 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       inject: script => webViewRef.current?.injectJavaScript(script),
       refresh: refetch,
     });
-
-  useEffect(
-    () => () => {
-      mountedRef.current = false;
-      cancelTtsTransition();
-    },
-    [cancelTtsTransition],
-  );
-
-  const [sleepTimerDialogVisible, setSleepTimerDialogVisible] = useState(false);
 
   const { customJS, customCSS } = useCustomCode(chapterReaderSettings);
 
@@ -341,128 +328,40 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
   }, [cancelTtsTransition, isTTSReadingRef, ttsState, webViewRef]);
 
   useEffect(() => {
-    webViewRef.current?.injectJavaScript(`
-      window.tts?.setSleepTimerState?.(${JSON.stringify(sleepTimer)});
-      true;
-    `);
-  }, [sleepTimer, webViewRef]);
-
-  useEffect(() => {
-    if (ttsState !== 'loading') {
-      return;
-    }
-    if (readerSettingsRef.current.tts?.autoPageAdvance !== true) {
-      stopTts();
-      return;
-    }
-    if (ttsTransitionInFlightRef.current) return;
-
-    ttsTransitionInFlightRef.current = true;
-    const transitionGeneration = ++ttsTransitionGenerationRef.current;
-    const timerExpiredAtBoundary = sleepTimer.expired;
-    const isTransitionActive = () =>
-      mountedRef.current &&
-      transitionGeneration === ttsTransitionGenerationRef.current &&
-      readerSettingsRef.current.tts?.autoPageAdvance === true;
-
-    void (async () => {
-      try {
-        ttsChapterTransitionRef.current = true;
-        const loaded = await navigateChapter('NEXT', isTransitionActive);
-        if (!isTransitionActive()) {
-          ttsChapterTransitionRef.current = false;
-          return;
-        }
-        if (!loaded) {
-          ttsChapterTransitionRef.current = false;
-          stopTts();
-          return;
-        }
-
-        const settings = readerSettingsRef.current;
-        const backgroundHtml = applyTextModifications(
-          loaded.html,
-          settings.removeText,
-          settings.replaceText,
-        );
-        const queue = buildTtsQueueFromHtml(backgroundHtml);
-        if (queue.length === 0) {
-          stopTts();
-          return;
-        }
-
-        const queueLoaded = await loadQueue(
-          queue,
-          0,
-          {
-            novelName: novel?.name || 'Unknown',
-            chapterName: loaded.chapter.name,
-            coverUri: novel?.cover || undefined,
-          },
-          toNativeTtsSettings(settings.tts),
-          {
-            autoplay: !timerExpiredAtBoundary,
-            expectContinuation: settings.tts?.autoPageAdvance === true,
-            canContinue: isTransitionActive,
-          },
-        );
-        if (!isTransitionActive()) {
-          return;
-        }
-        if (!queueLoaded) {
-          stopTts();
-          return;
-        }
-        if (timerExpiredAtBoundary) {
-          cancelSleepTimer();
-        }
-      } catch {
-        stopTts();
-      } finally {
-        if (transitionGeneration === ttsTransitionGenerationRef.current) {
-          ttsTransitionInFlightRef.current = false;
-        }
-      }
-    })();
-  }, [
-    cancelSleepTimer,
-    loadQueue,
-    navigateChapter,
-    novel?.cover,
-    novel?.name,
-    sleepTimer.expired,
-    stopTts,
-    ttsState,
-  ]);
-
-  useEffect(() => {
-    if (
-      readerSettings.tts?.autoPageAdvance !== true &&
-      ttsTransitionInFlightRef.current
-    ) {
-      stopTts();
-    }
-  }, [readerSettings.tts?.autoPageAdvance, stopTts]);
-
-  useEffect(() => {
-    if (ttsProgress.total > 0) {
+    // Native may already be in the next chapter while this one is still shown.
+    const listening = listenQueue.currentChapterId();
+    if (ttsProgress.total > 0 && (!listening || listening === chapter.id)) {
       webViewRef.current?.injectJavaScript(`
-        window.tts?.setActiveIndex?.(${ttsProgress.index});
+        window.tts?.setActiveIndex?.(${ttsProgress.index}, ${spokenText(
+          chapter.id,
+          ttsProgress.index,
+        )});
         true;
       `);
     }
-  }, [ttsProgress, webViewRef]);
+  }, [chapter.id, ttsProgress, webViewRef]);
 
   useEffect(() => {
     if (activeChapterIdRef.current !== chapter.id) {
       activeChapterIdRef.current = chapter.id;
-      if (ttsChapterTransitionRef.current) {
-        ttsChapterTransitionRef.current = false;
-      } else {
+      // A change driven by ListenQueue is the audio moving on by itself; only
+      // a user navigation should stop playback.
+      if (listenQueue.currentChapterId() !== chapter.id) {
+        listenQueue.stop();
         runTtsCommand('stop');
       }
     }
   }, [chapter.id, runTtsCommand]);
+
+  useEffect(
+    () =>
+      listenQueue.onChapterChanged(id => {
+        void getDbChapter(id).then(next => {
+          if (next) getChapter(next);
+        });
+      }),
+    [getChapter],
+  );
 
   useEffect(() => {
     const script = buildAdjacentChapterScript(
@@ -486,7 +385,7 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
             initialChapterReaderSettings;
           setReaderSettings(newReaderSettings);
           if (
-            !areTTSSettingsEqual(
+            !areTtsSettingsEqual(
               readerSettingsRef.current.tts,
               newReaderSettings.tts,
             )
@@ -851,7 +750,6 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       }
       ${adjacentChapterScriptRef.current}
       window.tts?.setPlaybackState?.(${JSON.stringify(ttsState)});
-      window.tts?.setSleepTimerState?.(${JSON.stringify(sleepTimer)});
       ${
         ttsProgress.total > 0
           ? `window.tts?.setActiveIndex?.(${ttsProgress.index});`
@@ -1007,17 +905,30 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
                 typeof payload?.startIndex === 'number'
                   ? payload.startIndex
                   : 0;
+              // load() clears the native upcoming queue, so ListenQueue may
+              // only start queueing the next chapter once it has resolved.
               void loadAndPlay(
                 queue,
                 startIndex,
                 {
                   novelName: novel?.name || 'Unknown',
                   chapterName: chapter.name,
-                  coverUri: novel?.cover || undefined,
+                  coverUri: notificationCoverUri(novel?.cover),
+                  chapterId: String(chapter.id),
                 },
                 toNativeTtsSettings(readerSettingsRef.current.tts),
-                readerSettingsRef.current.tts?.autoPageAdvance === true,
-              );
+              )
+                .then(getSession)
+                .then(session => {
+                  if (!novel) return;
+                  if (
+                    readerSettingsRef.current.tts?.autoPageAdvance !== false
+                  ) {
+                    listenQueue.start(session, novel, chapter);
+                  }
+                  setNowPlaying(novel, chapter, queue);
+                })
+                .catch(() => undefined);
               break;
             }
             case TTS_CONTROLLER_POSITION_MESSAGE: {
@@ -1053,7 +964,8 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
                   runTtsCommand(data.command);
                   break;
                 case 'stop':
-                  stopTts();
+                  listenQueue.stop();
+                  runTtsCommand('stop');
                   break;
                 case 'seekTo':
                   if (typeof data.index === 'number') {
@@ -1230,11 +1142,15 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
         </Dialog.Actions>
       </Dialog.Root>
       <TtsSleepTimerDialog
-        autoPageAdvance={readerSettings.tts?.autoPageAdvance === true}
-        onCancel={cancelSleepTimer}
+        autoPageAdvance={readerSettings.tts?.autoPageAdvance !== false}
+        onCancel={sleep.cancel}
         onDismiss={() => setSleepTimerDialogVisible(false)}
-        onStart={setSleepTimer}
-        timer={sleepTimer}
+        onStart={sleep.start}
+        onExtend={minutes =>
+          sleep.extend(minutes, readerSettings.tts?.shakeToExtend !== false)
+        }
+        shakeToExtend={readerSettings.tts?.shakeToExtend !== false}
+        timer={sleep.state}
         visible={sleepTimerDialogVisible}
       />
     </>

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef } from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleProp, Text, View, ViewStyle } from 'react-native';
 import { Host, Slider as NativeSlider } from '@expo/ui/jetpack-compose';
 import { fillMaxWidth, semantics } from '@expo/ui/jetpack-compose/modifiers';
 import Color from 'color';
@@ -23,6 +23,8 @@ export interface SliderProps {
   step?: number;
   disabled?: boolean;
   showStops?: boolean;
+  showValueIndicator?: boolean;
+  formatValue?: (value: number) => string;
   accessibilityLabel?: string;
   onValueChange?: (value: number) => void;
   onSlidingComplete?: (value: number) => void;
@@ -37,6 +39,8 @@ const Slider: React.FC<SliderProps> = ({
   step,
   disabled = false,
   showStops = false,
+  showValueIndicator = false,
+  formatValue = String,
   accessibilityLabel,
   onValueChange,
   onSlidingComplete,
@@ -47,6 +51,7 @@ const Slider: React.FC<SliderProps> = ({
   const safeMax = max > min ? max : min + 1;
   const boundedValue = clamp(value, min, safeMax);
   const lastValue = useRef(boundedValue);
+  const [displayValue, setDisplayValue] = useState(boundedValue);
 
   // Compose counts the stops between the endpoints, not the intervals.
   const steps =
@@ -69,6 +74,7 @@ const Slider: React.FC<SliderProps> = ({
       const normalized = normalizeValue(nextValue);
       if (normalized === lastValue.current) return;
       lastValue.current = normalized;
+      setDisplayValue(normalized);
       onValueChange?.(normalized);
     },
     [normalizeValue, onValueChange],
@@ -80,6 +86,7 @@ const Slider: React.FC<SliderProps> = ({
 
   useEffect(() => {
     lastValue.current = boundedValue;
+    setDisplayValue(boundedValue);
   }, [boundedValue]);
 
   const disabledActiveColor = Color(theme.onSurface).alpha(0.38).string();
@@ -87,6 +94,11 @@ const Slider: React.FC<SliderProps> = ({
 
   return (
     <View testID={testID} style={style}>
+      {showValueIndicator && (
+        <Text style={{ color: theme.onSurfaceVariant, textAlign: 'right' }}>
+          {formatValue(displayValue)}
+        </Text>
+      )}
       <Host matchContents={{ vertical: true }}>
         <NativeSlider
           value={boundedValue}

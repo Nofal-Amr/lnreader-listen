@@ -7,16 +7,14 @@ final class HybridTtsSession: HybridTtsSessionSpec {
     paragraphs: [TtsParagraph],
     initialIndex: Double,
     metadata: TtsMetadata,
-    settings: TtsSettings,
-    options: TtsLoadOptions
+    settings: TtsSettings
   ) throws -> Promise<Void> {
     return MainQueuePromise.run {
       try self.coordinator.load(
         paragraphs: paragraphs,
         initialIndex: Int(initialIndex),
         metadata: metadata,
-        settings: settings,
-        options: options
+        settings: settings
       )
     }
   }
@@ -57,12 +55,33 @@ final class HybridTtsSession: HybridTtsSessionSpec {
     }
   }
 
-  func setSleepTimer(config: TtsSleepTimerConfig) throws -> Promise<Void> {
-    return MainQueuePromise.run { try self.coordinator.setSleepTimer(config) }
+  // Chapter queueing is Android-only; iOS is not shipped by this fork.
+  func appendChapter(chapter: TtsChapter) throws -> Promise<Void> {
+    return Promise.resolved()
+  }
+
+  func clearUpcoming() throws -> Promise<Void> {
+    return Promise.resolved()
+  }
+
+  func setSleepTimer(timer: TtsSleepTimer) throws -> Promise<Void> {
+    return Promise.resolved()
   }
 
   func cancelSleepTimer() throws -> Promise<Void> {
-    return MainQueuePromise.run(coordinator.cancelSleepTimer)
+    return Promise.resolved()
+  }
+
+  func addOnSleepTimerChangedListener(
+    listener: @escaping (_ state: TtsSleepTimerState) -> Void
+  ) throws -> ListenerSubscription {
+    return ListenerSubscription(remove: {})
+  }
+
+  func addOnChapterChangedListener(
+    listener: @escaping (_ chapterId: String) -> Void
+  ) throws -> ListenerSubscription {
+    return ListenerSubscription(remove: {})
   }
 
   func addOnStateChangedListener(
@@ -81,11 +100,5 @@ final class HybridTtsSession: HybridTtsSessionSpec {
     listener: @escaping (String) -> Void
   ) throws -> ListenerSubscription {
     return ListenerSubscription(remove: coordinator.addErrorListener(listener))
-  }
-
-  func addOnSleepTimerChangedListener(
-    listener: @escaping (TtsSleepTimerState) -> Void
-  ) throws -> ListenerSubscription {
-    return ListenerSubscription(remove: coordinator.addSleepTimerListener(listener))
   }
 }

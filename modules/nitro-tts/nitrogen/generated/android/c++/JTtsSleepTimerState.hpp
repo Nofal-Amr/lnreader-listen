@@ -12,7 +12,6 @@
 
 #include "JTtsSleepTimerMode.hpp"
 #include "TtsSleepTimerMode.hpp"
-#include <optional>
 
 namespace margelo::nitro::nitrotts {
 
@@ -35,20 +34,17 @@ namespace margelo::nitro::nitrotts {
       static const auto clazz = javaClassStatic();
       static const auto fieldActive = clazz->getField<jboolean>("active");
       jboolean active = this->getFieldValue(fieldActive);
-      static const auto fieldExpired = clazz->getField<jboolean>("expired");
-      jboolean expired = this->getFieldValue(fieldExpired);
       static const auto fieldMode = clazz->getField<JTtsSleepTimerMode>("mode");
       jni::local_ref<JTtsSleepTimerMode> mode = this->getFieldValue(fieldMode);
-      static const auto fieldRemainingSeconds = clazz->getField<jni::JDouble>("remainingSeconds");
-      jni::local_ref<jni::JDouble> remainingSeconds = this->getFieldValue(fieldRemainingSeconds);
-      static const auto fieldRemainingChapters = clazz->getField<jni::JDouble>("remainingChapters");
-      jni::local_ref<jni::JDouble> remainingChapters = this->getFieldValue(fieldRemainingChapters);
+      static const auto fieldRemainingMs = clazz->getField<double>("remainingMs");
+      double remainingMs = this->getFieldValue(fieldRemainingMs);
+      static const auto fieldRemainingChapters = clazz->getField<double>("remainingChapters");
+      double remainingChapters = this->getFieldValue(fieldRemainingChapters);
       return TtsSleepTimerState(
         static_cast<bool>(active),
-        static_cast<bool>(expired),
-        mode != nullptr ? std::make_optional(mode->toCpp()) : std::nullopt,
-        remainingSeconds != nullptr ? std::make_optional(remainingSeconds->value()) : std::nullopt,
-        remainingChapters != nullptr ? std::make_optional(remainingChapters->value()) : std::nullopt
+        mode->toCpp(),
+        remainingMs,
+        remainingChapters
       );
     }
 
@@ -58,16 +54,15 @@ namespace margelo::nitro::nitrotts {
      */
     [[maybe_unused]]
     static jni::local_ref<JTtsSleepTimerState::javaobject> fromCpp(const TtsSleepTimerState& value) {
-      using JSignature = JTtsSleepTimerState(jboolean, jboolean, jni::alias_ref<JTtsSleepTimerMode>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>);
+      using JSignature = JTtsSleepTimerState(jboolean, jni::alias_ref<JTtsSleepTimerMode>, double, double);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
         clazz,
         value.active,
-        value.expired,
-        value.mode.has_value() ? JTtsSleepTimerMode::fromCpp(value.mode.value()) : nullptr,
-        value.remainingSeconds.has_value() ? jni::JDouble::valueOf(value.remainingSeconds.value()) : nullptr,
-        value.remainingChapters.has_value() ? jni::JDouble::valueOf(value.remainingChapters.value()) : nullptr
+        JTtsSleepTimerMode::fromCpp(value.mode),
+        value.remainingMs,
+        value.remainingChapters
       );
     }
   };

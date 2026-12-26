@@ -29,8 +29,9 @@ namespace margelo::nitro::nitrotts {
    * An enum which can be represented as a JavaScript union (TtsSleepTimerMode).
    */
   enum class TtsSleepTimerMode {
-    DURATION      SWIFT_NAME(duration) = 0,
-    CHAPTERS      SWIFT_NAME(chapters) = 1,
+    MINUTES      SWIFT_NAME(minutes) = 0,
+    ENDOFCHAPTER      SWIFT_NAME(endofchapter) = 1,
+    CHAPTERS      SWIFT_NAME(chapters) = 2,
   } CLOSED_ENUM;
 
 } // namespace margelo::nitro::nitrotts
@@ -43,7 +44,8 @@ namespace margelo::nitro {
     static inline margelo::nitro::nitrotts::TtsSleepTimerMode fromJSI(jsi::Runtime& runtime, const jsi::Value& arg) {
       std::string unionValue = JSIConverter<std::string>::fromJSI(runtime, arg);
       switch (hashString(unionValue.c_str(), unionValue.size())) {
-        case hashString("duration"): return margelo::nitro::nitrotts::TtsSleepTimerMode::DURATION;
+        case hashString("minutes"): return margelo::nitro::nitrotts::TtsSleepTimerMode::MINUTES;
+        case hashString("endOfChapter"): return margelo::nitro::nitrotts::TtsSleepTimerMode::ENDOFCHAPTER;
         case hashString("chapters"): return margelo::nitro::nitrotts::TtsSleepTimerMode::CHAPTERS;
         default: [[unlikely]]
           throw std::invalid_argument("Cannot convert \"" + unionValue + "\" to enum TtsSleepTimerMode - invalid value!");
@@ -51,7 +53,8 @@ namespace margelo::nitro {
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, margelo::nitro::nitrotts::TtsSleepTimerMode arg) {
       switch (arg) {
-        case margelo::nitro::nitrotts::TtsSleepTimerMode::DURATION: return JSIConverter<std::string>::toJSI(runtime, "duration");
+        case margelo::nitro::nitrotts::TtsSleepTimerMode::MINUTES: return JSIConverter<std::string>::toJSI(runtime, "minutes");
+        case margelo::nitro::nitrotts::TtsSleepTimerMode::ENDOFCHAPTER: return JSIConverter<std::string>::toJSI(runtime, "endOfChapter");
         case margelo::nitro::nitrotts::TtsSleepTimerMode::CHAPTERS: return JSIConverter<std::string>::toJSI(runtime, "chapters");
         default: [[unlikely]]
           throw std::invalid_argument("Cannot convert TtsSleepTimerMode to JS - invalid value: "
@@ -64,7 +67,8 @@ namespace margelo::nitro {
       }
       std::string unionValue = JSIConverter<std::string>::fromJSI(runtime, value);
       switch (hashString(unionValue.c_str(), unionValue.size())) {
-        case hashString("duration"):
+        case hashString("minutes"):
+        case hashString("endOfChapter"):
         case hashString("chapters"):
           return true;
         default:

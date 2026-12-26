@@ -32,7 +32,7 @@ abstract class HybridTtsSessionSpec: HybridObject() {
   // Methods
   @DoNotStrip
   @Keep
-  abstract fun load(paragraphs: Array<TtsParagraph>, initialIndex: Double, metadata: TtsMetadata, settings: TtsSettings, options: TtsLoadOptions): Promise<Unit>
+  abstract fun load(paragraphs: Array<TtsParagraph>, initialIndex: Double, metadata: TtsMetadata, settings: TtsSettings): Promise<Unit>
   
   @DoNotStrip
   @Keep
@@ -68,11 +68,37 @@ abstract class HybridTtsSessionSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
-  abstract fun setSleepTimer(config: TtsSleepTimerConfig): Promise<Unit>
+  abstract fun appendChapter(chapter: TtsChapter): Promise<Unit>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun clearUpcoming(): Promise<Unit>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun setSleepTimer(timer: TtsSleepTimer): Promise<Unit>
   
   @DoNotStrip
   @Keep
   abstract fun cancelSleepTimer(): Promise<Unit>
+  
+  abstract fun addOnSleepTimerChangedListener(listener: (state: TtsSleepTimerState) -> Unit): ListenerSubscription
+  
+  @DoNotStrip
+  @Keep
+  private fun addOnSleepTimerChangedListener_cxx(listener: Func_void_TtsSleepTimerState): ListenerSubscription {
+    val __result = addOnSleepTimerChangedListener(listener)
+    return __result
+  }
+  
+  abstract fun addOnChapterChangedListener(listener: (chapterId: String) -> Unit): ListenerSubscription
+  
+  @DoNotStrip
+  @Keep
+  private fun addOnChapterChangedListener_cxx(listener: Func_void_std__string): ListenerSubscription {
+    val __result = addOnChapterChangedListener(listener)
+    return __result
+  }
   
   abstract fun addOnStateChangedListener(listener: (state: TtsPlaybackState) -> Unit): ListenerSubscription
   
@@ -98,15 +124,6 @@ abstract class HybridTtsSessionSpec: HybridObject() {
   @Keep
   private fun addOnErrorListener_cxx(listener: Func_void_std__string): ListenerSubscription {
     val __result = addOnErrorListener(listener)
-    return __result
-  }
-  
-  abstract fun addOnSleepTimerChangedListener(listener: (state: TtsSleepTimerState) -> Unit): ListenerSubscription
-  
-  @DoNotStrip
-  @Keep
-  private fun addOnSleepTimerChangedListener_cxx(listener: Func_void_TtsSleepTimerState): ListenerSubscription {
-    val __result = addOnSleepTimerChangedListener(listener)
     return __result
   }
 

@@ -18,3 +18,4 @@ onlyBuiltDependencies:
 
 patchedDependencies:
   expo-screen-capture@58.0.6: patches/expo-screen-capture@58.0.6.patch
+  react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch

@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
 
   <queries>
     <intent>
@@ -11,8 +12,13 @@
   <application>
     <service
       android:name=".TtsPlaybackService"
-      android:exported="false"
+      android:exported="true"
       android:foregroundServiceType="mediaPlayback"
-      android:stopWithTask="false" />
+      android:stopWithTask="false">
+      <!-- Media resumption: the paused player stays as a resume card. -->
+      <intent-filter>
+        <action android:name="android.media.browse.MediaBrowserService" />
+      </intent-filter>
+    </service>
   </application>
 </manifest>

@@ -32,6 +32,7 @@ import BrowseSettings from '../screens/browse/settings/BrowseSettings';
 import PluginDetailsScreen from '../screens/browse/PluginDetailsScreen';
 import WebviewScreen from '@screens/WebviewScreen/WebviewScreen';
 import UpcomingScreen from '@screens/upcoming/UpcomingScreen';
+import PlayerScreen from '@screens/player/PlayerScreen';
 import { RootStackParamList } from './types';
 import { useMMKVBoolean } from 'react-native-mmkv';
 import OnboardingScreen from '@screens/onboarding/OnboardingScreen';
@@ -114,7 +115,7 @@ const MainNavigator = () => {
         fonts: DefaultTheme.fonts,
       }}
       linking={{
-        prefixes: ['lnreader://'],
+        prefixes: ['lnreaderlisten://'],
         // Widget taps are routed by WidgetIntentHandler.
         filter: url => !isWidgetUrl(url),
         config: {
@@ -165,6 +166,11 @@ const MainNavigator = () => {
             <Stack.Screen name="MigrateNovel" component={MigrateNovel} />
             <Stack.Screen name="WebviewScreen" component={WebviewScreen} />
             <Stack.Screen name="Upcoming" component={UpcomingScreen} />
+            <Stack.Screen
+              name="Player"
+              component={PlayerScreen}
+              options={{ animation: 'slide_from_bottom' }}
+            />
           </Stack.Navigator>
         </UpdateContextProvider>
       </LibraryContextProvider>

@@ -17,11 +17,17 @@ import { BottomNavigatorParamList } from './types';
 import Icon from '@react-native-vector-icons/material-design-icons';
 import { MaterialDesignIconName } from '@type/icon';
 import { BottomTabBar } from '@components';
+import MiniPlayer from '@screens/player/MiniPlayer';
+import BrowserScreen from '@screens/browser/BrowserScreen';
+import { useBrowserStore } from '@services/browser/browserStore';
 
 const Tab = createBottomTabNavigator<BottomNavigatorParamList>();
 
 const BottomNavigator = () => {
   const theme = useTheme();
+  // Full-screen browsing hides the tab bar for as long as the Browser is shown
+  // (toggling it with the toolbar would resize the page and make it flicker).
+  const browserImmersive = useBrowserStore(s => s.prefs.fullscreen);
 
   const {
     showHistoryTab = true,
@@ -52,6 +58,9 @@ const BottomNavigator = () => {
         case 'Browse':
           iconName = 'compass-outline';
           break;
+        case 'Browser':
+          iconName = 'web';
+          break;
         case 'More':
           iconName = 'dots-horizontal';
           break;
@@ -65,15 +74,21 @@ const BottomNavigator = () => {
   );
 
   const renderTabBar = useCallback(
-    (props: any) => (
-      <BottomTabBar
-        {...props}
-        theme={theme}
-        showLabelsInNav={showLabelsInNav}
-        renderIcon={renderIcon}
-      />
-    ),
-    [theme, showLabelsInNav, renderIcon],
+    (props: any) =>
+      // Full-screen browsing hides every bar while reading (OLED friendly).
+      browserImmersive &&
+      props.state?.routes?.[props.state.index]?.name === 'Browser' ? null : (
+        <>
+          <MiniPlayer />
+          <BottomTabBar
+            {...props}
+            theme={theme}
+            showLabelsInNav={showLabelsInNav}
+            renderIcon={renderIcon}
+          />
+        </>
+      ),
+    [theme, showLabelsInNav, renderIcon, browserImmersive],
   );
 
   return (
@@ -126,6 +141,14 @@ const BottomNavigator = () => {
           tabBarBadge: pluginsWithUpdate
             ? pluginsWithUpdate.toString()
             : undefined,
+        }}
+      />
+      <Tab.Screen
+        name="Browser"
+        component={BrowserScreen}
+        options={{
+          title: 'Browser',
+          freezeOnBlur: false,
         }}
       />
       <Tab.Screen

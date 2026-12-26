@@ -11,22 +11,28 @@
 namespace margelo::nitro::nitrotts { struct ListenerSubscription; }
 // Forward declaration of `TtsParagraph` to properly resolve imports.
 namespace margelo::nitro::nitrotts { struct TtsParagraph; }
+// Forward declaration of `TtsBreak` to properly resolve imports.
+namespace margelo::nitro::nitrotts { struct TtsBreak; }
+// Forward declaration of `TtsBreakKind` to properly resolve imports.
+namespace margelo::nitro::nitrotts { enum class TtsBreakKind; }
 // Forward declaration of `TtsMetadata` to properly resolve imports.
 namespace margelo::nitro::nitrotts { struct TtsMetadata; }
 // Forward declaration of `TtsSettings` to properly resolve imports.
 namespace margelo::nitro::nitrotts { struct TtsSettings; }
-// Forward declaration of `TtsLoadOptions` to properly resolve imports.
-namespace margelo::nitro::nitrotts { struct TtsLoadOptions; }
-// Forward declaration of `TtsSleepTimerConfig` to properly resolve imports.
-namespace margelo::nitro::nitrotts { struct TtsSleepTimerConfig; }
+// Forward declaration of `TtsSkipUnit` to properly resolve imports.
+namespace margelo::nitro::nitrotts { enum class TtsSkipUnit; }
+// Forward declaration of `TtsChapter` to properly resolve imports.
+namespace margelo::nitro::nitrotts { struct TtsChapter; }
+// Forward declaration of `TtsSleepTimer` to properly resolve imports.
+namespace margelo::nitro::nitrotts { struct TtsSleepTimer; }
 // Forward declaration of `TtsSleepTimerMode` to properly resolve imports.
 namespace margelo::nitro::nitrotts { enum class TtsSleepTimerMode; }
+// Forward declaration of `TtsSleepTimerState` to properly resolve imports.
+namespace margelo::nitro::nitrotts { struct TtsSleepTimerState; }
 // Forward declaration of `TtsPlaybackState` to properly resolve imports.
 namespace margelo::nitro::nitrotts { enum class TtsPlaybackState; }
 // Forward declaration of `TtsProgress` to properly resolve imports.
 namespace margelo::nitro::nitrotts { struct TtsProgress; }
-// Forward declaration of `TtsSleepTimerState` to properly resolve imports.
-namespace margelo::nitro::nitrotts { struct TtsSleepTimerState; }
 
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
@@ -40,27 +46,33 @@ namespace margelo::nitro::nitrotts { struct TtsSleepTimerState; }
 #include <vector>
 #include "JTtsParagraph.hpp"
 #include <string>
+#include "TtsBreak.hpp"
+#include <optional>
+#include "JTtsBreak.hpp"
+#include "TtsBreakKind.hpp"
+#include "JTtsBreakKind.hpp"
 #include "TtsMetadata.hpp"
 #include "JTtsMetadata.hpp"
-#include <optional>
 #include "TtsSettings.hpp"
 #include "JTtsSettings.hpp"
-#include "TtsLoadOptions.hpp"
-#include "JTtsLoadOptions.hpp"
-#include "TtsSleepTimerConfig.hpp"
-#include "JTtsSleepTimerConfig.hpp"
+#include "TtsSkipUnit.hpp"
+#include "JTtsSkipUnit.hpp"
+#include "TtsChapter.hpp"
+#include "JTtsChapter.hpp"
+#include "TtsSleepTimer.hpp"
+#include "JTtsSleepTimer.hpp"
 #include "TtsSleepTimerMode.hpp"
 #include "JTtsSleepTimerMode.hpp"
+#include "TtsSleepTimerState.hpp"
+#include "JFunc_void_TtsSleepTimerState.hpp"
+#include "JTtsSleepTimerState.hpp"
+#include "JFunc_void_std__string.hpp"
 #include "TtsPlaybackState.hpp"
 #include "JFunc_void_TtsPlaybackState.hpp"
 #include "JTtsPlaybackState.hpp"
 #include "TtsProgress.hpp"
 #include "JFunc_void_TtsProgress.hpp"
 #include "JTtsProgress.hpp"
-#include "JFunc_void_std__string.hpp"
-#include "TtsSleepTimerState.hpp"
-#include "JFunc_void_TtsSleepTimerState.hpp"
-#include "JTtsSleepTimerState.hpp"
 
 namespace margelo::nitro::nitrotts {
 
@@ -95,8 +107,8 @@ namespace margelo::nitro::nitrotts {
   
 
   // Methods
-  std::shared_ptr<Promise<void>> JHybridTtsSessionSpec::load(const std::vector<TtsParagraph>& paragraphs, double initialIndex, const TtsMetadata& metadata, const TtsSettings& settings, const TtsLoadOptions& options) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JArrayClass<JTtsParagraph>> /* paragraphs */, double /* initialIndex */, jni::alias_ref<JTtsMetadata> /* metadata */, jni::alias_ref<JTtsSettings> /* settings */, jni::alias_ref<JTtsLoadOptions> /* options */)>("load");
+  std::shared_ptr<Promise<void>> JHybridTtsSessionSpec::load(const std::vector<TtsParagraph>& paragraphs, double initialIndex, const TtsMetadata& metadata, const TtsSettings& settings) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JArrayClass<JTtsParagraph>> /* paragraphs */, double /* initialIndex */, jni::alias_ref<JTtsMetadata> /* metadata */, jni::alias_ref<JTtsSettings> /* settings */)>("load");
     auto __result = method(_javaPart, [&](auto&& __input) {
       size_t __size = __input.size();
       jni::local_ref<jni::JArrayClass<JTtsParagraph>> __array = jni::JArrayClass<JTtsParagraph>::newArray(__size);
@@ -106,7 +118,7 @@ namespace margelo::nitro::nitrotts {
         __array->setElement(__i, *__elementJni);
       }
       return __array;
-    }(paragraphs), initialIndex, JTtsMetadata::fromCpp(metadata), JTtsSettings::fromCpp(settings), JTtsLoadOptions::fromCpp(options));
+    }(paragraphs), initialIndex, JTtsMetadata::fromCpp(metadata), JTtsSettings::fromCpp(settings));
     return [&]() {
       auto __promise = Promise<void>::create();
       __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& /* unit */) {
@@ -239,9 +251,39 @@ namespace margelo::nitro::nitrotts {
       return __promise;
     }();
   }
-  std::shared_ptr<Promise<void>> JHybridTtsSessionSpec::setSleepTimer(const TtsSleepTimerConfig& config) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<JTtsSleepTimerConfig> /* config */)>("setSleepTimer");
-    auto __result = method(_javaPart, JTtsSleepTimerConfig::fromCpp(config));
+  std::shared_ptr<Promise<void>> JHybridTtsSessionSpec::appendChapter(const TtsChapter& chapter) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<JTtsChapter> /* chapter */)>("appendChapter");
+    auto __result = method(_javaPart, JTtsChapter::fromCpp(chapter));
+    return [&]() {
+      auto __promise = Promise<void>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& /* unit */) {
+        __promise->resolve();
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  std::shared_ptr<Promise<void>> JHybridTtsSessionSpec::clearUpcoming() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>()>("clearUpcoming");
+    auto __result = method(_javaPart);
+    return [&]() {
+      auto __promise = Promise<void>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& /* unit */) {
+        __promise->resolve();
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  std::shared_ptr<Promise<void>> JHybridTtsSessionSpec::setSleepTimer(const TtsSleepTimer& timer) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<JTtsSleepTimer> /* timer */)>("setSleepTimer");
+    auto __result = method(_javaPart, JTtsSleepTimer::fromCpp(timer));
     return [&]() {
       auto __promise = Promise<void>::create();
       __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& /* unit */) {
@@ -269,6 +311,16 @@ namespace margelo::nitro::nitrotts {
       return __promise;
     }();
   }
+  ListenerSubscription JHybridTtsSessionSpec::addOnSleepTimerChangedListener(const std::function<void(const TtsSleepTimerState& /* state */)>& listener) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JFunc_void_TtsSleepTimerState::javaobject> /* listener */)>("addOnSleepTimerChangedListener_cxx");
+    auto __result = method(_javaPart, JFunc_void_TtsSleepTimerState_cxx::fromCpp(listener));
+    return __result->toCpp();
+  }
+  ListenerSubscription JHybridTtsSessionSpec::addOnChapterChangedListener(const std::function<void(const std::string& /* chapterId */)>& listener) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JFunc_void_std__string::javaobject> /* listener */)>("addOnChapterChangedListener_cxx");
+    auto __result = method(_javaPart, JFunc_void_std__string_cxx::fromCpp(listener));
+    return __result->toCpp();
+  }
   ListenerSubscription JHybridTtsSessionSpec::addOnStateChangedListener(const std::function<void(TtsPlaybackState /* state */)>& listener) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JFunc_void_TtsPlaybackState::javaobject> /* listener */)>("addOnStateChangedListener_cxx");
     auto __result = method(_javaPart, JFunc_void_TtsPlaybackState_cxx::fromCpp(listener));
@@ -282,11 +334,6 @@ namespace margelo::nitro::nitrotts {
   ListenerSubscription JHybridTtsSessionSpec::addOnErrorListener(const std::function<void(const std::string& /* message */)>& listener) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JFunc_void_std__string::javaobject> /* listener */)>("addOnErrorListener_cxx");
     auto __result = method(_javaPart, JFunc_void_std__string_cxx::fromCpp(listener));
-    return __result->toCpp();
-  }
-  ListenerSubscription JHybridTtsSessionSpec::addOnSleepTimerChangedListener(const std::function<void(const TtsSleepTimerState& /* state */)>& listener) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JFunc_void_TtsSleepTimerState::javaobject> /* listener */)>("addOnSleepTimerChangedListener_cxx");
-    auto __result = method(_javaPart, JFunc_void_TtsSleepTimerState_cxx::fromCpp(listener));
     return __result->toCpp();
   }
 

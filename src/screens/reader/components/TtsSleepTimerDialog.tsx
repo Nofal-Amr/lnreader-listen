@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { TextInput } from 'react-native-paper';
+import { Chip, TextInput } from 'react-native-paper';
+import { SLEEP_MINUTE_PRESETS } from '@services/listen/useSleepTimer';
 
 import { Dialog } from '@components/Dialog';
 import { useTheme } from '@hooks/persisted/useTheme';
 import { getString } from '@i18n/translations';
-import type {
-  TtsSleepTimerConfig,
-  TtsSleepTimerState,
-} from '@modules/nitro-tts';
+import type { TtsSleepTimer, TtsSleepTimerState } from '@modules/nitro-tts';
 
 type Props = {
   autoPageAdvance: boolean;
   onCancel(): void;
   onDismiss(): void;
-  onStart(config: TtsSleepTimerConfig): void;
+  onStart(config: TtsSleepTimer): void;
+  onExtend?(minutes: number): void;
+  shakeToExtend?: boolean;
   timer: TtsSleepTimerState;
   visible: boolean;
 };
@@ -24,6 +24,8 @@ const TtsSleepTimerDialog = ({
   onCancel,
   onDismiss,
   onStart,
+  onExtend,
+  shakeToExtend = true,
   timer,
   visible,
 }: Props) => {
@@ -56,7 +58,7 @@ const TtsSleepTimerDialog = ({
         setValidation(getString('readerScreen.ttsSleepTimer.invalidDuration'));
         return;
       }
-      onStart({ mode: 'duration', durationSeconds: totalMinutes * 60 });
+      onStart({ mode: 'minutes', value: totalMinutes, shakeToExtend });
     } else {
       const parsedChapters = Number(chapters);
       if (
@@ -67,7 +69,7 @@ const TtsSleepTimerDialog = ({
         setValidation(getString('readerScreen.ttsSleepTimer.invalidChapters'));
         return;
       }
-      onStart({ mode: 'chapters', chapterCount: parsedChapters });
+      onStart({ mode: 'chapters', value: parsedChapters, shakeToExtend });
     }
     dismiss();
   };
@@ -85,6 +87,42 @@ const TtsSleepTimerDialog = ({
         </Dialog.Title>
       </Dialog.Header>
       <Dialog.Content>
+        <View style={styles.presets}>
+          {SLEEP_MINUTE_PRESETS.map(value => (
+            <Chip
+              key={value}
+              onPress={() => {
+                onStart({ mode: 'minutes', value, shakeToExtend });
+                dismiss();
+              }}
+            >
+              {value} min
+            </Chip>
+          ))}
+          <Chip
+            onPress={() => {
+              onStart({ mode: 'endOfChapter', value: 1, shakeToExtend });
+              dismiss();
+            }}
+          >
+            End of chapter
+          </Chip>
+        </View>
+        {timer.active && timer.mode === 'minutes' && onExtend ? (
+          <View style={styles.presets}>
+            {[5, 10].map(value => (
+              <Chip
+                key={value}
+                onPress={() => {
+                  onExtend(value);
+                  dismiss();
+                }}
+              >
+                +{value} min
+              </Chip>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.modeRow}>
           {(['duration', 'chapters'] as const).map(nextMode => {
             const selected = mode === nextMode;
@@ -182,6 +220,7 @@ const TtsSleepTimerDialog = ({
 };
 
 const styles = StyleSheet.create({
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   modeRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   modeButton: {
     alignItems: 'center',

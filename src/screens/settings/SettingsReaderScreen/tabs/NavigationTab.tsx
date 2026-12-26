@@ -12,6 +12,7 @@ import { useTheme, useChapterGeneralSettings } from '@hooks/persisted';
 import { getString } from '@i18n/translations';
 import { List, Button } from '@components/index';
 import SettingSwitch from '../../components/SettingSwitch';
+import SwipeDistanceSlider from '@screens/reader/components/ReaderBottomSheet/SwipeDistanceSlider';
 
 interface NavigationTabProps {
   scrollRef?: Ref<ScrollViewInstance>;
@@ -24,6 +25,7 @@ const NavigationTab = ({ scrollRef }: NavigationTabProps) => {
     volumeButtonsOffset = null,
     verticalSeekbar = true,
     swipeGestures = false,
+    swipeDistance,
     pageReader = false,
     pageReaderInvertVolumeButtons = false,
     pageReaderDisableAnimation = false,
@@ -108,6 +110,15 @@ const NavigationTab = ({ scrollRef }: NavigationTabProps) => {
           }
           theme={theme}
         />
+        {swipeGestures ? (
+          <SwipeDistanceSlider
+            value={swipeDistance}
+            onChange={value =>
+              setChapterGeneralSettings({ swipeDistance: value })
+            }
+            theme={theme}
+          />
+        ) : null}
         <SettingSwitch
           label={getString('readerScreen.bottomSheet.tapToScroll')}
           description={getString(

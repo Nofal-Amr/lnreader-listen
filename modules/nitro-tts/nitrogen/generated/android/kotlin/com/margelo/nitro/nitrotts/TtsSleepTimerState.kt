@@ -23,16 +23,13 @@ data class TtsSleepTimerState(
   val active: Boolean,
   @DoNotStrip
   @Keep
-  val expired: Boolean,
+  val mode: TtsSleepTimerMode,
   @DoNotStrip
   @Keep
-  val mode: TtsSleepTimerMode?,
+  val remainingMs: Double,
   @DoNotStrip
   @Keep
-  val remainingSeconds: Double?,
-  @DoNotStrip
-  @Keep
-  val remainingChapters: Double?
+  val remainingChapters: Double
 ) {
   /* primary constructor */
 
@@ -40,18 +37,16 @@ data class TtsSleepTimerState(
     if (this === other) return true
     if (other !is TtsSleepTimerState) return false
     return Objects.deepEquals(this.active, other.active)
-      && Objects.deepEquals(this.expired, other.expired)
       && Objects.deepEquals(this.mode, other.mode)
-      && Objects.deepEquals(this.remainingSeconds, other.remainingSeconds)
+      && Objects.deepEquals(this.remainingMs, other.remainingMs)
       && Objects.deepEquals(this.remainingChapters, other.remainingChapters)
   }
 
   override fun hashCode(): Int {
     return arrayOf<Any?>(
       active,
-      expired,
       mode,
-      remainingSeconds,
+      remainingMs,
       remainingChapters
     ).contentDeepHashCode()
   }
@@ -64,8 +59,8 @@ data class TtsSleepTimerState(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(active: Boolean, expired: Boolean, mode: TtsSleepTimerMode?, remainingSeconds: Double?, remainingChapters: Double?): TtsSleepTimerState {
-      return TtsSleepTimerState(active, expired, mode, remainingSeconds, remainingChapters)
+    private fun fromCpp(active: Boolean, mode: TtsSleepTimerMode, remainingMs: Double, remainingChapters: Double): TtsSleepTimerState {
+      return TtsSleepTimerState(active, mode, remainingMs, remainingChapters)
     }
   }
 }

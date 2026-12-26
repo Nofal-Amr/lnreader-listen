@@ -18,26 +18,8 @@ public extension TtsSleepTimerState {
   /**
    * Create a new instance of `TtsSleepTimerState`.
    */
-  init(active: Bool, expired: Bool, mode: TtsSleepTimerMode?, remainingSeconds: Double?, remainingChapters: Double?) {
-    self.init(active, expired, { () -> bridge.std__optional_TtsSleepTimerMode_ in
-      if let __unwrappedValue = mode {
-        return bridge.create_std__optional_TtsSleepTimerMode_(__unwrappedValue)
-      } else {
-        return .init()
-      }
-    }(), { () -> bridge.std__optional_double_ in
-      if let __unwrappedValue = remainingSeconds {
-        return bridge.create_std__optional_double_(__unwrappedValue)
-      } else {
-        return .init()
-      }
-    }(), { () -> bridge.std__optional_double_ in
-      if let __unwrappedValue = remainingChapters {
-        return bridge.create_std__optional_double_(__unwrappedValue)
-      } else {
-        return .init()
-      }
-    }())
+  init(active: Bool, mode: TtsSleepTimerMode, remainingMs: Double, remainingChapters: Double) {
+    self.init(active, mode, remainingMs, remainingChapters)
   }
 
   @inline(__always)
@@ -46,36 +28,17 @@ public extension TtsSleepTimerState {
   }
   
   @inline(__always)
-  var expired: Bool {
-    return self.__expired
+  var mode: TtsSleepTimerMode {
+    return self.__mode
   }
   
   @inline(__always)
-  var mode: TtsSleepTimerMode? {
-    return self.__mode.value
+  var remainingMs: Double {
+    return self.__remainingMs
   }
   
   @inline(__always)
-  var remainingSeconds: Double? {
-    return { () -> Double? in
-      if bridge.has_value_std__optional_double_(self.__remainingSeconds) {
-        let __unwrapped = bridge.get_std__optional_double_(self.__remainingSeconds)
-        return __unwrapped
-      } else {
-        return nil
-      }
-    }()
-  }
-  
-  @inline(__always)
-  var remainingChapters: Double? {
-    return { () -> Double? in
-      if bridge.has_value_std__optional_double_(self.__remainingChapters) {
-        let __unwrapped = bridge.get_std__optional_double_(self.__remainingChapters)
-        return __unwrapped
-      } else {
-        return nil
-      }
-    }()
+  var remainingChapters: Double {
+    return self.__remainingChapters
   }
 }

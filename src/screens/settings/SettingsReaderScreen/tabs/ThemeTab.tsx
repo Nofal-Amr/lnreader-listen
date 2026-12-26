@@ -53,6 +53,7 @@ const ThemeTab = ({ scrollRef }: ThemeTabProps) => {
           <ReaderThemeSelector
             label={getString('readerSettings.preset')}
             labelStyle={labelStyle}
+            showCustom={false}
           />
         </View>
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import Color from 'color';
 import { StyleSheet } from 'react-native';
 
@@ -50,7 +50,7 @@ describe('NovelCoverImage', () => {
     expectPlaceholder(theme.background, theme.onSurfaceVariant);
   });
 
-  it('shows the dark placeholder when loading fails in dark mode', () => {
+  it('shows the dark placeholder when loading fails in dark mode', async () => {
     render(
       <NovelCoverImage
         testID="novel-cover"
@@ -74,7 +74,7 @@ describe('NovelCoverImage', () => {
       nativeEvent: { error: 'Failed to load image' },
     });
 
-    expect(screen.getByTestId('novel-cover').props.source).toBeUndefined();
+    await waitFor(() => expect(screen.getByTestId('novel-cover').props.source).toBeUndefined());
     expectPlaceholder(darkTheme.background, darkTheme.onSurfaceVariant);
   });
 

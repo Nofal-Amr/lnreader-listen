@@ -53,7 +53,9 @@ jest.mock('@hooks/persisted', () => ({
 
 const inactiveTimer: TtsSleepTimerState = {
   active: false,
-  expired: false,
+  mode: 'minutes',
+  remainingMs: 0,
+  remainingChapters: 0,
 };
 
 const TestWrapper = ({ children }: { children: React.ReactNode }) => (
@@ -83,9 +85,9 @@ describe('TtsSleepTimerDialog', () => {
     const { props } = renderDialog({
       timer: {
         active: true,
-        expired: false,
-        mode: 'duration',
-        remainingSeconds: 60,
+        mode: 'minutes',
+        remainingMs: 60000,
+        remainingChapters: 0,
       },
     });
 
@@ -94,8 +96,9 @@ describe('TtsSleepTimerDialog', () => {
     fireEvent.press(screen.getByText('Start timer'));
 
     expect(props.onStart).toHaveBeenCalledWith({
-      mode: 'duration',
-      durationSeconds: 4800,
+      mode: 'minutes',
+      value: 80,
+      shakeToExtend: true,
     });
     expect(props.onDismiss).toHaveBeenCalledTimes(1);
   });
@@ -117,7 +120,8 @@ describe('TtsSleepTimerDialog', () => {
     fireEvent.press(screen.getByText('Start timer'));
     expect(props.onStart).toHaveBeenCalledWith({
       mode: 'chapters',
-      chapterCount: 3,
+      value: 3,
+      shakeToExtend: true,
     });
   });
 
@@ -148,11 +152,37 @@ describe('TtsSleepTimerDialog', () => {
     expect(props.onDismiss).not.toHaveBeenCalled();
   });
 
+  it.each([5, 10])('starts a %i minute preset directly', value => {
+    const { props } = renderDialog();
+    fireEvent.press(screen.getByText(`${value} min`));
+    expect(props.onStart).toHaveBeenCalledWith({
+      mode: 'minutes',
+      value,
+      shakeToExtend: true,
+    });
+    expect(props.onDismiss).toHaveBeenCalled();
+  });
+
+  it('extends the running timer without replacing it', () => {
+    const onExtend = jest.fn();
+    renderDialog({
+      onExtend,
+      timer: {
+        active: true,
+        mode: 'minutes',
+        remainingMs: 270000,
+        remainingChapters: 0,
+      },
+    });
+    fireEvent.press(screen.getByText('+5 min'));
+    expect(onExtend).toHaveBeenCalledWith(5);
+  });
+
   it('cancels an active timer', () => {
     const { props } = renderDialog({
       timer: {
         active: true,
-        expired: false,
+        remainingMs: 0,
         mode: 'chapters',
         remainingChapters: 2,
       },

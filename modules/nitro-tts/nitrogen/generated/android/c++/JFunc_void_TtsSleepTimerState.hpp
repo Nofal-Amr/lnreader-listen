@@ -15,7 +15,6 @@
 #include <NitroModules/JNICallable.hpp>
 #include "JTtsSleepTimerState.hpp"
 #include "TtsSleepTimerMode.hpp"
-#include <optional>
 #include "JTtsSleepTimerMode.hpp"
 
 namespace margelo::nitro::nitrotts {
