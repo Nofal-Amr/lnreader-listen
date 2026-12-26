@@ -3,7 +3,8 @@ import { useRequestedTab } from '../useRequestedTab';
 
 it('opens rules directly, honors tab changes, reopens rules and restores normal settings', () => {
   const { result, rerender } = renderHook(
-    ({ target, serial }) => useRequestedTab(target, serial),
+    ({ target, serial }: { target: number; serial: number }) =>
+      useRequestedTab(target, serial),
     { initialProps: { target: 3, serial: 1 } },
   );
   expect(result.current[0]).toBe(3);
