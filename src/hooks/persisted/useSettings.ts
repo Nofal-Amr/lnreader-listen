@@ -239,6 +239,7 @@ export type TtsBubblePosition =
 export interface ChapterGeneralSettings {
   keepScreenOn: boolean;
   fullScreenMode: boolean;
+  oledProtection?: boolean;
   pageReader: boolean;
   swipeGestures: boolean;
   /** Share of the screen width a swipe must travel to change chapter. */
@@ -407,6 +408,7 @@ const initialBrowseSettings: BrowseSettings = {
 export const initialChapterGeneralSettings: ChapterGeneralSettings = {
   keepScreenOn: true,
   fullScreenMode: true,
+  oledProtection: false,
   pageReader: false,
   swipeGestures: false,
   swipeDistance: 0.4,

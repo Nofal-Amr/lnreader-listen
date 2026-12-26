@@ -717,6 +717,8 @@
       "color": "Color",
       "display": "Display",
       "fontStyle": "Font style",
+      "oledProtection": "OLED protection",
+      "oledProtectionDescription": "Hide floating controls, progress and clock while reading. Tap the page to reveal controls.",
       "fullscreen": "Fullscreen",
       "fullscreenDescription": "Hide the status bar and navigation bar while reading",
       "lineHeight": "Line height",

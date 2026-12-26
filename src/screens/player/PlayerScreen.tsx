@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BackHandler,
+  StatusBar,
   FlatList,
   Image,
   Pressable,
@@ -9,6 +11,8 @@ import {
 } from 'react-native';
 import Icon from '@react-native-vector-icons/material-design-icons';
 import { Chip } from 'react-native-paper';
+import { useFocusEffect } from '@react-navigation/native';
+import { NavigationBar } from 'expo-navigation-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Dialog, Slider } from '@components';
@@ -80,6 +84,23 @@ const PlayerScreen = ({
   const loadingChapter = usePlayerStore(s => s.loadingChapter);
   const sleep = useSleepTimer();
   const [sleepOpen, setSleepOpen] = useState(false);
+  const [screenDark, setScreenDark] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!screenDark) return;
+      StatusBar.setHidden(true);
+      NavigationBar.setHidden(true);
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        setScreenDark(false);
+        return true;
+      });
+      return () => {
+        back.remove();
+        StatusBar.setHidden(false);
+        NavigationBar.setHidden(false);
+      };
+    }, [screenDark]),
+  );
   const listRef = useRef<FlatList<string>>(null);
 
   const playing = state === 'playing' || state === 'loading';
@@ -142,6 +163,17 @@ const PlayerScreen = ({
           Nothing is playing. Open a chapter and press play.
         </Text>
       </View>
+    );
+  }
+
+  if (screenDark) {
+    return (
+      <Pressable
+        style={{ flex: 1, backgroundColor: '#000' }}
+        onPress={() => setScreenDark(false)}
+        accessibilityRole="button"
+        accessibilityLabel="Show player controls"
+      />
     );
   }
 
@@ -297,6 +329,13 @@ const PlayerScreen = ({
             Open chapter
           </Chip>
         ) : null}
+        <Chip
+          icon="brightness-4"
+          onPress={() => setScreenDark(true)}
+          style={styles.chip}
+        >
+          Dark listening
+        </Chip>
         <Chip icon="speedometer" onPress={cycleSpeed} style={styles.chip}>
           {`${(tts?.rate ?? 1).toFixed(1)}×`}
         </Chip>

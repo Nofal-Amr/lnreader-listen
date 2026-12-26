@@ -188,6 +188,26 @@ describe('floating TTS button position in the reader page', () => {
     };
   };
 
+  it('hides the floating controls and footer in OLED mode, then restores them on reveal', async () => {
+    const page = await loadPage();
+    page.window.reader.generalSettings.val = {
+      TTSEnable: true,
+      oledProtection: true,
+      showScrollPercentage: true,
+    };
+    await page.settle();
+    const controller = () =>
+      page.window.document.getElementById('TTS-Controller');
+    const footer = () =>
+      page.window.document.getElementById('reader-footer-wrapper');
+    expect(controller().style.display).toBe('none');
+    expect(footer().style.visibility).toBe('hidden');
+    page.window.reader.hidden.val = false;
+    await page.settle();
+    expect(controller().style.display).not.toBe('none');
+    expect(footer().style.visibility).not.toBe('hidden');
+  });
+
   it('saves a collapsed drag and restores it in a newly loaded page', async () => {
     const page = await loadPage();
     page.drag(page.bubble, [30, 410], [210, 210]);

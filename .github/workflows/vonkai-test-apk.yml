@@ -1,0 +1,47 @@
+name: Vonkai Test APK
+on:
+  push:
+    branches: [draft/v2.1.5-vonkai-merge]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vonkai-test-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CI: 'true'
+  EXPO_NO_TELEMETRY: '1'
+  NODE_ENV: production
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm generate:env:release
+      - run: pnpm type-check
+      - run: pnpm exec expo prebuild --platform android --clean --no-install --non-interactive
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build isolated APK
+        working-directory: android
+        run: |
+          mkdir -p app/build/intermediates/sourcemaps/react/preRelease
+          ./gradlew :app:assemblePreRelease --build-cache --parallel -PvonkaiTestBuild=true --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vonkai-2.1.5-test-${{ github.run_number }}
+          path: android/app/build/outputs/apk/preRelease/app-preRelease.apk
+          if-no-files-found: error
+          retention-days: 14

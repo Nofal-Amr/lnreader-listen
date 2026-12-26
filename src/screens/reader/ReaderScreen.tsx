@@ -22,6 +22,7 @@ import {
 import { BottomSheetRef } from '@components/BottomSheet/BottomSheet';
 import { useBackHandler } from '@hooks/index';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import { Keyboard, Share, StyleSheet, View } from 'react-native';
 import { Drawer } from 'react-native-drawer-layout';
 import { EMPTY_READER_SEARCH_RESULT, ReaderSearchResult } from './types';
@@ -130,11 +131,32 @@ export const ChapterContent = ({
   const hidden = useReaderChromeHidden();
   const readerSheetRef = useRef<BottomSheetRef>(null);
   const theme = useTheme();
-  const { pageReader = false, keepScreenOn } = useChapterGeneralSettings();
+  const {
+    pageReader = false,
+    keepScreenOn,
+    oledProtection,
+  } = useChapterGeneralSettings();
+  const focused = useIsFocused();
+  const [chromeActivity, setChromeActivity] = useState(0);
   const [bookmarked, setBookmarked] = useState<boolean>(
     chapter.bookmark ?? false,
   );
   const [searchVisible, setSearchVisible] = useState(false);
+  useEffect(() => {
+    if (!oledProtection || hidden || searchVisible || !focused) return;
+    const timer = setTimeout(() => {
+      if (!hiddenRef.current) hideHeader();
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [
+    oledProtection,
+    hidden,
+    searchVisible,
+    focused,
+    chromeActivity,
+    hiddenRef,
+    hideHeader,
+  ]);
   const searchVisibleRef = useRef(searchVisible);
   useEffect(() => {
     searchVisibleRef.current = searchVisible;
@@ -295,7 +317,14 @@ export const ChapterContent = ({
     );
   }
   return (
-    <View style={[{ paddingStart: left, paddingEnd: right }, styles.container]}>
+    <View
+      style={[{ paddingStart: left, paddingEnd: right }, styles.container]}
+      onTouchStart={
+        oledProtection && !hidden
+          ? () => setChromeActivity(c => c + 1)
+          : undefined
+      }
+    >
       {keepScreenOn ? <KeepScreenAwake /> : null}
       {loading ? (
         <ChapterLoadingScreen />

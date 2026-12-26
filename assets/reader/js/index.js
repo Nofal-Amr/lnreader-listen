@@ -309,6 +309,10 @@ const ModalWrapper = () => {
   return div(ImageModal({ src: imgSrc, onClose: hideImage }));
 };
 
+// Keep reserved footer height stable while hiding the illuminated pixels.
+const oledChromeHidden = () =>
+  reader.generalSettings.val.oledProtection === true && reader.hidden.val;
+
 const Footer = () => {
   const percentage = van.state(0);
   const time = van.state(
@@ -334,6 +338,7 @@ const Footer = () => {
   const wrapper = div(
     {
       id: 'reader-footer-wrapper',
+      style: () => oledChromeHidden() ? 'visibility: hidden; pointer-events: none;' : '',
       class: () =>
         reader.generalSettings.val.showBatteryAndTime ||
         reader.generalSettings.val.showScrollPercentage
@@ -473,6 +478,9 @@ const TTSController = () => {
     if (saved) {
       applyControllerPosition(saved);
     }
+    if (!saved && reader.generalSettings.val.ttsBubblePosition) {
+      placeAtPreset(reader.generalSettings.val.ttsBubblePosition);
+    }
     return saved;
   };
 
@@ -515,70 +523,25 @@ const TTSController = () => {
     return true;
   };
 
-  // Remember where the reader dragged the bubble. The start position comes
-  // from the "Bubble start position" setting; changing that setting forgets
-  // the dragged spot so the new start position applies.
-  // v2: older saved spots sat under the top bar, so they are not reused.
-  const POSITION_KEY = 'lnl.ttsControllerPosition.v2';
-  const bubblePreset = () =>
-    reader.generalSettings.val.ttsBubblePosition || 'top-left';
-  const saveControllerPosition = () => {
-    try {
-      const bounds = controllerElement.getBoundingClientRect();
-      localStorage.setItem(
-        POSITION_KEY,
-        JSON.stringify({
-          left: bounds.left,
-          top: bounds.top,
-          preset: bubblePreset(),
-        }),
-      );
-    } catch (e) {}
-  };
+  // The normalized native preference is authoritative across rotations and chapter swaps.
+  // A preset is used only when no saved normalized position exists.
   const placeAtPreset = preset => {
-    const bounds = controllerElement.getBoundingClientRect();
+    const element = resolveControllerElement();
+    if (!element || !preset) return;
     const [row, side] = preset.split('-');
-    // Clear of the reader's top bar (status bar + title bar) and of the
-    // bottom bar with the progress slider, so the bars never cover it.
-    const statusBar =
-      parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue(
-          '--StatusBar-currentHeight',
-        ),
-      ) || 24;
-    const top =
-      row === 'bottom'
-        ? window.innerHeight - bounds.height - 190
-        : row === 'middle'
-        ? (window.innerHeight - bounds.height) / 2
-        : statusBar + 84;
-    const left = side === 'right' ? window.innerWidth - bounds.width - 12 : 12;
-    controllerElement.style.left = left + 'px';
-    controllerElement.style.top = top + 'px';
+    const width = element.offsetWidth;
+    const height = element.offsetHeight;
+    const top = row === 'bottom' ? window.innerHeight - height - 190
+      : row === 'middle' ? (window.innerHeight - height) / 2 : 108;
+    const left = side === 'right' ? window.innerWidth - width - 12 : 12;
+    placeController(left, top, width, height);
   };
-  const restoreControllerPosition = () => {
-    try {
-      controllerElement ??= document.getElementById('TTS-Controller');
-      if (!controllerElement) return;
-      const preset = bubblePreset();
-      const saved = JSON.parse(localStorage.getItem(POSITION_KEY) || 'null');
-      if (saved && (saved.preset || 'top-left') === preset) {
-        controllerElement.style.left = saved.left + 'px';
-        controllerElement.style.top = saved.top + 'px';
-      } else {
-        placeAtPreset(preset);
-      }
-      controllerElement.style.right = 'auto';
-      controllerElement.style.bottom = 'auto';
-      clampControllerToViewport();
-    } catch (e) {}
-  };
-  setTimeout(restoreControllerPosition, 0);
-  let lastPreset = null;
+  let lastPreset;
   van.derive(() => {
-    const preset = bubblePreset();
-    if (lastPreset !== null && preset !== lastPreset) {
-      setTimeout(restoreControllerPosition, 0);
+    const preset = reader.generalSettings.val.ttsBubblePosition;
+    if (lastPreset !== undefined && preset !== lastPreset) {
+      if (reader.readerSettings.val.tts) reader.readerSettings.val.tts.controllerPosition = undefined;
+      requestAnimationFrame(() => placeAtPreset(preset));
     }
     lastPreset = preset;
   });
@@ -648,14 +611,13 @@ const TTSController = () => {
 
   const endDrag = e => {
     stopEvent(e);
-    saveControllerPosition();
     controllerElement.classList.remove('active');
     controllerElement.style.transition = '';
 
     if (moved && e.type === 'touchend') {
       persistControllerPosition();
     }
-    if (moved && hoverElement && reader.generalSettings.val.TTSEnable) {
+    if (moved && e.type === 'touchend' && hoverElement && reader.generalSettings.val.TTSEnable) {
       tts.start(hoverElement);
     }
     hoverElement?.classList.remove('highlight');
@@ -694,7 +656,6 @@ const TTSController = () => {
     }
     lastBubbleTouchEnd = Date.now();
     finishBubbleDrag();
-    if (!shouldExpand) saveControllerPosition();
     if (shouldExpand) {
       setCollapsed(false);
     }
@@ -712,7 +673,7 @@ const TTSController = () => {
   // Chapters are swapped into the loaded page, so the saved position is
   // re-applied on swaps, resizes and when TTS is switched on. Only drags save it.
   van.derive(() => {
-    if (reader.generalSettings.val.TTSEnable) {
+    if (reader.generalSettings.val.TTSEnable && !oledChromeHidden()) {
       requestAnimationFrame(restoreControllerPosition);
     }
   });
@@ -755,13 +716,13 @@ const TTSController = () => {
       id: 'TTS-Controller',
       class: () =>
         [
-          reader.generalSettings.val.TTSEnable ? '' : 'hidden',
+          reader.generalSettings.val.TTSEnable && !oledChromeHidden() ? '' : 'hidden',
           collapsed.val ? 'collapsed' : '',
         ]
           .filter(Boolean)
           .join(' '),
       style: () =>
-        reader.generalSettings.val.TTSEnable
+        reader.generalSettings.val.TTSEnable && !oledChromeHidden()
           ? 'pointer-events: auto;'
           : 'pointer-events: none; display: none !important; opacity: 0; transition: none;',
       onclick: e => e.stopPropagation(),

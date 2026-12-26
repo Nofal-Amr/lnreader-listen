@@ -86,6 +86,11 @@ interface GeneralPreference {
 
 const displayPreferences: GeneralPreference[] = [
   {
+    key: 'oledProtection',
+    label: 'oledProtection',
+    description: 'oledProtectionDescription',
+  },
+  {
     key: 'fullScreenMode',
     label: 'fullscreen',
     description: 'fullscreenDescription',
@@ -331,21 +336,21 @@ const ReaderBottomSheetV2: React.FC<ReaderBottomSheetV2Props> = ({
       scrollableRef={scrollableRef}
     >
       <ChapterContextBridge value={chapterContext}>
-      <SheetTabView
-        animationEnabled={!reduceAppAnimations}
-        commonOptions={{
-          label: renderLabel,
-        }}
-        navigationState={{ index, routes }}
-        renderTabBar={renderTabBar}
-        renderScene={renderScene}
-        onIndexChange={setIndex}
-        initialLayout={{ width: layout.width }}
-        // Without this every tab is mounted at once – the TTS tab alone
-        // enumerates the device's engines and voices over the bridge.
-        lazy
-        renderLazyPlaceholder={renderLazyPlaceholder}
-      />
+        <SheetTabView
+          animationEnabled={!reduceAppAnimations}
+          commonOptions={{
+            label: renderLabel,
+          }}
+          navigationState={{ index, routes }}
+          renderTabBar={renderTabBar}
+          renderScene={renderScene}
+          onIndexChange={setIndex}
+          initialLayout={{ width: layout.width }}
+          // Without this every tab is mounted at once – the TTS tab alone
+          // enumerates the device's engines and voices over the bridge.
+          lazy
+          renderLazyPlaceholder={renderLazyPlaceholder}
+        />
       </ChapterContextBridge>
     </BottomSheet>
   );

@@ -26,6 +26,8 @@ import {
 } from '@services/backup/options';
 import { BackupOptionsList } from './BackupOptions';
 
+import { syncLibraryWithDrive } from '@services/sync/drive';
+
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
 const getErrorMessage = (error: unknown) =>
@@ -47,6 +49,20 @@ function Authorized({
   setBackupModal: (backupModal: BackupModal) => void;
   setUser: (user?: User) => void;
 }) {
+  const [syncing, setSyncing] = useState(false);
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const count = await syncLibraryWithDrive();
+      showToast(
+        `Synced ${count} online novels. Open the library or history to continue.`,
+      );
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    } finally {
+      setSyncing(false);
+    }
+  };
   const signOut = () => {
     GoogleSignin.signOut().then(() => {
       setUser();
@@ -55,6 +71,17 @@ function Authorized({
   };
   return (
     <>
+      <Button
+        title={syncing ? 'Syncing…' : 'Sync library & progress (beta)'}
+        disabled={syncing}
+        onPress={() => void sync()}
+        style={[styles.btnOutline, { borderColor: theme.outline }]}
+      />
+      <Text style={{ color: theme.onSurfaceVariant, marginBottom: 12 }}>
+        Sync on each phone using the same Google account. Adds online books and
+        keeps the furthest progress; removals, local EPUBs and downloads are not
+        synced.
+      </Text>
       <Button
         title={getString('common.backup')}
         style={[styles.btnOutline, { borderColor: theme.outline }]}

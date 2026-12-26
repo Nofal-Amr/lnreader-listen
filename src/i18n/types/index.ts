@@ -611,6 +611,8 @@ export interface StringMap {
   'readerScreen.bottomSheet.color': 'string';
   'readerScreen.bottomSheet.display': 'string';
   'readerScreen.bottomSheet.fontStyle': 'string';
+  'readerScreen.bottomSheet.oledProtection': 'string';
+  'readerScreen.bottomSheet.oledProtectionDescription': 'string';
   'readerScreen.bottomSheet.fullscreen': 'string';
   'readerScreen.bottomSheet.fullscreenDescription': 'string';
   'readerScreen.bottomSheet.lineHeight': 'string';

@@ -17,24 +17,25 @@ import { NavigationBar } from 'expo-navigation-bar';
 const useFullscreenMode = (chromeHiddenRef: RefObject<boolean>) => {
   const { addListener } = useNavigation();
   const { theme: backgroundColor } = useChapterReaderSettings();
-  const { fullScreenMode } = useChapterGeneralSettings();
+  const { fullScreenMode, oledProtection } = useChapterGeneralSettings();
+  const immersive = fullScreenMode || oledProtection === true;
   const theme = useTheme();
 
   const setImmersiveMode = useCallback(() => {
-    if (fullScreenMode) {
+    if (immersive) {
       StatusBar.setHidden(true);
       NavigationBar.setHidden(true);
     } else {
       setStatusBarStyle(Color(backgroundColor));
       setNavigationBarStyle(Color(backgroundColor).isDark());
     }
-  }, [backgroundColor, fullScreenMode]);
+  }, [backgroundColor, immersive]);
 
   const showStatusAndNavBar = useCallback(() => {
     StatusBar.setHidden(false);
     NavigationBar.setHidden(false);
 
-    if (fullScreenMode) {
+    if (immersive) {
       /**
        * This is overlay of reader footer and should be transparent.
        * But in hexa, ##xxxxxx00 could be another color
@@ -43,15 +44,16 @@ const useFullscreenMode = (chromeHiddenRef: RefObject<boolean>) => {
       setStatusBarStyle(theme);
       setNavigationBarStyle(theme.isDark);
     }
-  }, [fullScreenMode, theme]);
+  }, [immersive, theme]);
 
   useEffect(() => {
-    setImmersiveMode();
+    if (chromeHiddenRef.current) setImmersiveMode();
+    else showStatusAndNavBar();
     return () => {
       StatusBar.setHidden(false);
       NavigationBar.setHidden(false);
     };
-  }, [setImmersiveMode]);
+  }, [chromeHiddenRef, setImmersiveMode, showStatusAndNavBar]);
 
   useEffect(() => {
     const showAppBars = () => {
@@ -68,7 +70,7 @@ const useFullscreenMode = (chromeHiddenRef: RefObject<boolean>) => {
       addListener('focus', () => {
         const chromeHidden = chromeHiddenRef.current;
         // Without fullScreenMode this only recolours the bars.
-        if (chromeHidden || !fullScreenMode) {
+        if (chromeHidden || !immersive) {
           setImmersiveMode();
         }
         if (!chromeHidden) {
@@ -81,7 +83,7 @@ const useFullscreenMode = (chromeHiddenRef: RefObject<boolean>) => {
   }, [
     addListener,
     chromeHiddenRef,
-    fullScreenMode,
+    immersive,
     setImmersiveMode,
     showStatusAndNavBar,
     theme,
