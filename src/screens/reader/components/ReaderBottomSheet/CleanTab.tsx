@@ -1,5 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, ScrollView, type ScrollViewInstance } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  ScrollView,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { useChapterReaderSettings, useTheme } from '@hooks/persisted';
 import type { ChapterReaderSettings } from '@hooks/persisted/useSettings';
@@ -13,7 +18,13 @@ import {
 import StoredChaptersSection from './StoredChaptersSection';
 
 /** Watermark cleaning and custom rules for the page text (not only TTS). */
-const CleanTab = ({ scrollRef }: {scrollRef?: React.Ref<ScrollViewInstance>}) => {
+const CleanTab = ({
+  scrollRef,
+  rulesOnly = false,
+}: {
+  scrollRef?: React.Ref<ScrollViewInstance>;
+  rulesOnly?: boolean;
+}) => {
   const theme = useTheme();
   const { tts, setChapterReaderSettings } = useChapterReaderSettings();
   const { chapter, refetch } = useChapterContext();
@@ -27,25 +38,33 @@ const CleanTab = ({ scrollRef }: {scrollRef?: React.Ref<ScrollViewInstance>}) =>
     chapter ? getCleanReport(chapter.id) : undefined,
   );
   return (
-    <ScrollView ref={scrollRef}
+    <ScrollView
+      ref={scrollRef}
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Text style={[styles.report, { color: theme.primary }]}>{report}</Text>
-      <SpeechRulesSection
-        part="cleanup"
-        tts={tts}
-        setTts={setTts}
-        theme={theme}
-      />
-      <StoredChaptersSection tts={tts} setTts={setTts} theme={theme} />
-      <SpeechRulesSection
-        part="rules"
-        tts={tts}
-        setTts={setTts}
-        theme={theme}
-      />
+      {rulesOnly ? (
+        <SpeechRulesSection
+          part="rules"
+          tts={tts}
+          setTts={setTts}
+          theme={theme}
+        />
+      ) : (
+        <>
+          <Text style={[styles.report, { color: theme.primary }]}>
+            {report}
+          </Text>
+          <SpeechRulesSection
+            part="cleanup"
+            tts={tts}
+            setTts={setTts}
+            theme={theme}
+          />
+          <StoredChaptersSection tts={tts} setTts={setTts} theme={theme} />
+        </>
+      )}
     </ScrollView>
   );
 };

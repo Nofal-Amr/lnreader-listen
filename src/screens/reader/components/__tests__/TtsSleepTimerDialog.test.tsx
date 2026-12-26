@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { fireEvent, render, screen } from '@test-utils';
+import { act, fireEvent, render, screen } from '@test-utils';
 import type { TtsSleepTimerState } from '@modules/nitro-tts';
 import TtsSleepTimerDialog from '../TtsSleepTimerDialog';
 
@@ -81,6 +81,42 @@ const renderDialog = (
 };
 
 describe('TtsSleepTimerDialog', () => {
+  it('waits for native confirmation and ignores repeated taps', async () => {
+    let finish!: (value: boolean) => void;
+    const onStart = jest.fn(
+      () =>
+        new Promise<boolean>(resolve => {
+          finish = resolve;
+        }),
+    );
+    const { props } = renderDialog({ onStart });
+    fireEvent.press(screen.getByText('5 min'));
+    fireEvent.press(screen.getByText('5 min'));
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(props.onDismiss).not.toHaveBeenCalled();
+    await act(async () => finish(true));
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the timer open on native failure and hides extension for chapter mode', async () => {
+    const { props } = renderDialog({
+      timer: {
+        active: true,
+        mode: 'endOfChapter',
+        remainingMs: 0,
+        remainingChapters: 1,
+      },
+      onExtend: jest.fn(),
+      onStart: jest.fn(async () => false),
+    });
+    expect(screen.queryByText('+5 min')).toBeNull();
+    fireEvent.press(screen.getByText('5 min'));
+    expect(
+      await screen.findByText('Sleep timer unavailable. Please try again.'),
+    ).toBeTruthy();
+    expect(props.onDismiss).not.toHaveBeenCalled();
+  });
+
   it('starts and replaces a duration timer from user input', () => {
     const { props } = renderDialog({
       timer: {

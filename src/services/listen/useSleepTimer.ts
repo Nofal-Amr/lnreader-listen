@@ -6,6 +6,7 @@ import {
   type TtsSleepTimer,
   type TtsSleepTimerState,
 } from '@modules/nitro-tts';
+import { showToast } from '@utils/showToast';
 
 export const SLEEP_MINUTE_PRESETS = [5, 10, 15, 30, 45, 60, 90] as const;
 
@@ -27,37 +28,77 @@ const idle: TtsSleepTimerState = {
 /** Live sleep-timer state plus start/cancel, backed by the native player. */
 export const useSleepTimer = () => {
   const [state, setState] = useState<TtsSleepTimerState>(idle);
-  const sessionRef = useRef<TtsSession | null>(null);
+  const sessionRef = useRef<Promise<TtsSession | null> | null>(null);
+  const latestState = useRef(idle);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     let alive = true;
     let subscription: { remove(): void } | undefined;
-    Tts.createSession()
+    sessionRef.current = Tts.createSession()
       .then(session => {
-        if (!alive) return;
-        sessionRef.current = session;
-        subscription = session.addOnSleepTimerChangedListener(setState);
+        if (!alive) return null;
+        subscription = session.addOnSleepTimerChangedListener(next => {
+          latestState.current = next;
+          setState(next);
+        });
+        return session;
       })
-      .catch(() => undefined);
+      .catch(() => null);
     return () => {
       alive = false;
+      sessionRef.current = null;
       subscription?.remove();
     };
   }, []);
 
-  const start = useCallback((timer: TtsSleepTimer) => {
-    void sessionRef.current?.setSleepTimer(timer);
-  }, []);
+  const run = useCallback(
+    async (command: (session: TtsSession) => Promise<void>) => {
+      if (inFlight.current) return false;
+      inFlight.current = true;
+      try {
+        const pending = sessionRef.current;
+        const session = await pending;
+        if (!session || pending !== sessionRef.current) {
+          throw new Error('Timer unavailable');
+        }
+        await command(session);
+        return true;
+      } catch {
+        showToast('Sleep timer unavailable. Please try again.');
+        return false;
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    [],
+  );
 
-  const cancel = useCallback(() => {
-    void sessionRef.current?.cancelSleepTimer();
-  }, []);
+  const start = useCallback(
+    (timer: TtsSleepTimer) => run(session => session.setSleepTimer(timer)),
+    [run],
+  );
+
+  const cancel = useCallback(
+    () => run(session => session.cancelSleepTimer()),
+    [run],
+  );
 
   const extend = (minutes: number, shakeToExtend: boolean) =>
-    start({
-      mode: 'minutes',
-      value: extendedSleepMinutes(state, minutes),
-      shakeToExtend,
+    run(session => {
+      const current = latestState.current;
+      if (
+        !current.active ||
+        current.mode !== 'minutes' ||
+        current.remainingMs <= 0
+      ) {
+        return Promise.reject(new Error('No active minute timer'));
+      }
+      return session.setSleepTimer({
+        mode: 'minutes',
+        value: extendedSleepMinutes(current, minutes),
+        shakeToExtend,
+      });
     });
 
   return { state, start, cancel, extend };

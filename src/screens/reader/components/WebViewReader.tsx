@@ -87,6 +87,7 @@ type WebViewReaderProps = {
   searchVisibleRef: React.RefObject<boolean>;
   onPress(): void;
   onTouchStart?(): void;
+  onOpenRules?(): void;
   onSearchResult(result: ReaderSearchResult): void;
   searchTextRef: React.MutableRefObject<string>;
 };
@@ -195,6 +196,7 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
   onPress,
   onTouchStart,
   onSearchResult,
+  onOpenRules,
   searchTextRef,
   searchVisibleRef,
   hiddenRef,
@@ -975,6 +977,9 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
               }
               break;
             }
+            case 'tts-rules':
+              onOpenRules?.();
+              break;
             case 'tts-sleep-timer':
               setSleepTimerDialogVisible(true);
               break;

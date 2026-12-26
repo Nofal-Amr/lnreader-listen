@@ -777,6 +777,13 @@ const TTSController = () => {
       innerHTML: sleepTimerIcon,
       onclick: runCommand(() => reader.post({ type: 'tts-sleep-timer' })),
     }),
+    button({
+      type: 'button',
+      class: 'tts-control-button tts-rules',
+      'aria-label': 'Speech rules',
+      innerHTML: '<svg viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h12v2H3zm0 6h7v2H3zm14-2h2v6h-2zm-2 2h6v2h-6z"/></svg>',
+      onclick: runCommand(() => reader.post({ type: 'tts-rules' })),
+    }),
     span({ id: 'TTS-TimerStatus', 'aria-hidden': 'true' }),
     span({ id: 'TTS-Progress', 'aria-hidden': 'true' }),
   );
