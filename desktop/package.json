@@ -1,0 +1,36 @@
+{
+  "name": "vonkai-desktop",
+  "version": "0.1.0",
+  "description": "Vonkai desktop reader and listener",
+  "author": "Vonkai",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "build:win": "electron-builder --win portable --x64 --publish never"
+  },
+  "dependencies": {
+    "fflate": "0.8.2"
+  },
+  "devDependencies": {
+    "electron": "45.0.0",
+    "electron-builder": "26.0.12",
+    "jsdom": "26.1.0"
+  },
+  "build": {
+    "appId": "com.nofalamr.vonkai.desktop",
+    "productName": "Vonkai Desktop",
+    "asar": true,
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "Vonkai-Desktop-0.1.0-x64.exe",
+      "signAndEditExecutable": false
+    }
+  }
+}
