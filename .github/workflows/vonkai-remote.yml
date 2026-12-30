@@ -17,7 +17,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path bundle
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $csc /nologo /target:winexe /platform:x64 /optimize+ /out:bundle/Vonkai-Remote.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll remote/Remote.cs
+          $source = (Resolve-Path remote/Remote.cs).Path
+          $output = Join-Path (Resolve-Path bundle).Path Vonkai-Remote.exe
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ "/out:$output" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "$source"
           if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
           $p = Start-Process bundle/Vonkai-Remote.exe -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Routing safeguards test failed' }
