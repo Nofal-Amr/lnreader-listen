@@ -1,0 +1,52 @@
+name: Vonkai Android Launcher Windows
+on:
+  push:
+    branches: [draft/windows-android-launcher]
+    paths: ['launcher/**', '.github/workflows/vonkai-launcher.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish native launcher
+        run: dotnet publish launcher/VonkaiLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bundle
+      - name: Test routing safeguards
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath bundle/Vonkai-Launcher.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Launcher self-test failed" }
+      - name: Fetch original Android Test 5 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: Vonkai-2.1.5-test-5
+          run-id: '51945056669'
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Verify and prepare bundle
+        shell: pwsh
+        run: |
+          $apk = Get-ChildItem apk -Filter *.apk -Recurse | Select-Object -First 1
+          if (!$apk) { throw 'APK not present' }
+          $sha = (Get-FileHash $apk.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($sha -ne 'ca35fb17f69b17fa75ee0c7d11dfc4194924f40fe142f8fb76d1760e2c41b067') { throw 'Unexpected APK checksum' }
+          Copy-Item $apk.FullName bundle/Vonkai-Test5.apk
+          Copy-Item launcher/Setup-Android.cmd,launcher/README.txt bundle/
+          Get-ChildItem bundle -File | Select-Object Name,Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vonkai-Android-Launcher-0.2.0-Windows-x64
+          path: |
+            bundle/Vonkai-Launcher.exe
+            bundle/Vonkai-Test5.apk
+            bundle/Setup-Android.cmd
+            bundle/README.txt
+          if-no-files-found: error
+          retention-days: 30
