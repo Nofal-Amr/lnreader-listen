@@ -9,7 +9,9 @@
     </intent>
   </queries>
 
+  <uses-permission android:name="android.permission.INTERNET" />
   <application>
+    <activity android:name=".VonkaiConnectActivity" android:exported="false" />
     <service
       android:name=".TtsPlaybackService"
       android:exported="true"

@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
+import java.io.File
 
 internal object TtsPlaybackStore {
     private val ownerHandler = Handler(Looper.getMainLooper())
@@ -60,6 +61,8 @@ internal object TtsPlaybackStore {
     private var utteranceKind = BoundaryKind.PARAGRAPH
     private var spokenPos = 0
     private var currentUtteranceId: String? = null
+    private var remoteUtteranceId: String? = null
+    private var remoteFile: File? = null
 
     private val sleepTimerListeners = TtsListenerRegistry<TtsSleepTimerState>()
     private var lastSleepLabel: String? = null
@@ -542,16 +545,39 @@ internal object TtsPlaybackStore {
     /** True while a chapter is loaded (playing or paused). */
     fun hasQueue(): Boolean = paragraphs.isNotEmpty()
 
+    fun pauseForRemoteRoute(reason: String) {
+        if (state == TtsPlaybackState.LOADING) {
+            generation += 1
+            currentUtteranceId = null
+            stopSpeech()
+            state = TtsPlaybackState.PAUSED
+            emitState()
+        } else {
+            pauseFor(reason)
+            generation += 1
+            currentUtteranceId = null
+        }
+    }
+
     fun snapshot(): TtsPlaybackSnapshot {
         return TtsPlaybackSnapshot(state, metadata, currentProgress())
     }
 
     /** Speaks from [charStart] to the next active break of the current paragraph. */
     private fun speakCurrent() {
+        if (remoteUtteranceId != null) {
+            cancelRemoteSpeech()
+            engine?.stop()
+        }
+        if (VonkaiConnect.connected() && OnlineVoice.isOnline(settings.engineName)) {
+            fail("Vonkai Connect requires a device voice. Select Google TTS in Listen settings.")
+            return
+        }
         if (engine != null && !isReady && localEngineName() == boundEngineName) {
             // Still starting up (being rebound): speak once it is ready.
+            val requestedGeneration = generation
             pendingInitialization.add { result ->
-                result.fold(
+                if (generation == requestedGeneration) result.fold(
                     onSuccess = { speakCurrent() },
                     onFailure = { fail("The selected text-to-speech engine failed to initialize.") },
                 )
@@ -559,8 +585,9 @@ internal object TtsPlaybackStore {
             return
         }
         if (engine == null || localEngineName() != boundEngineName) {
+            val requestedGeneration = generation
             pendingInitialization.add { result ->
-                result.fold(
+                if (generation == requestedGeneration) result.fold(
                     onSuccess = { speakCurrent() },
                     onFailure = { fail("The selected text-to-speech engine failed to initialize.") },
                 )
@@ -617,9 +644,23 @@ internal object TtsPlaybackStore {
         // Shout markers are only for the online voice; same-length spaces here
         // keep word positions (highlight, resume) lined up.
         val spoken = text.replace(OnlineVoice.SHOUT_OPEN, " ").replace(OnlineVoice.SHOUT_CLOSE, " ")
-        val result = activeEngine.speak(spoken, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
-        if (result == TextToSpeech.ERROR) {
-            recoverEngine("The text-to-speech engine rejected the current paragraph.")
+        if (VonkaiConnect.connected()) {
+            val context = checkNotNull(applicationContext)
+            val file = try { File.createTempFile("vonkai-connect-", ".wav", context.cacheDir) }
+            catch (_: Exception) { fail("Could not create a temporary audio segment."); return }
+            remoteUtteranceId = utteranceId
+            remoteFile = file
+            // The same speech engine and voice are used; only the output route changes.
+            val result = activeEngine.synthesizeToFile(spoken, params, file, utteranceId)
+            if (result == TextToSpeech.ERROR) {
+                cancelRemoteSpeech()
+                fail("The device voice cannot render audio for PC playback.")
+            }
+        } else {
+            val result = activeEngine.speak(spoken, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+            if (result == TextToSpeech.ERROR) {
+                recoverEngine("The text-to-speech engine rejected the current paragraph.")
+            }
         }
     }
 
@@ -674,7 +715,17 @@ internal object TtsPlaybackStore {
     private fun localEngineName(): String? =
         settings.engineName.takeUnless { OnlineVoice.isOnline(it) }
 
+    private fun cancelRemoteSpeech() {
+        if (remoteUtteranceId == null) return
+        currentUtteranceId = null
+        remoteUtteranceId = null
+        remoteFile?.delete()
+        remoteFile = null
+        VonkaiConnect.cancel()
+    }
+
     private fun stopSpeech() {
+        cancelRemoteSpeech()
         engine?.stop()
         OnlineVoice.stop()
     }
@@ -757,6 +808,7 @@ internal object TtsPlaybackStore {
         chapterListeners.add(listener)
 
     private fun continueToNextChapter() {
+        if (remoteUtteranceId != null) { cancelRemoteSpeech(); engine?.stop() }
         val sleepNow = sleepTimer.consumeChapter()
         when {
             upcoming.isNotEmpty() -> startNextChapter(autoPlay = !sleepNow)
@@ -830,6 +882,7 @@ internal object TtsPlaybackStore {
     }
 
     private fun fail(message: String) {
+        cancelRemoteSpeech()
         state = TtsPlaybackState.ERROR
         errorListeners.emit(message)
         emitState()
@@ -925,21 +978,37 @@ internal object TtsPlaybackStore {
 
         override fun onRangeStart(utteranceId: String, start: Int, end: Int, frame: Int) {
             runOnOwner {
-                if (utteranceId == currentUtteranceId) {
+                if (utteranceId == currentUtteranceId && utteranceId != remoteUtteranceId) {
                     spokenPos = charStart + start
                 }
             }
         }
 
         override fun onDone(utteranceId: String) {
-            runOnOwner { advance(utteranceId) }
+            runOnOwner {
+                if (utteranceId != currentUtteranceId) return@runOnOwner
+                if (utteranceId == remoteUtteranceId) {
+                    val file = remoteFile ?: return@runOnOwner
+                    remoteFile = null
+                    if (!VonkaiConnect.connected()) { file.delete(); pauseFor("PC disconnected."); return@runOnOwner }
+                    VonkaiConnect.play(file) {
+                        if (utteranceId == remoteUtteranceId && state == TtsPlaybackState.PLAYING) {
+                            remoteUtteranceId = null
+                            advance(utteranceId)
+                        }
+                    }
+                } else {
+                    advance(utteranceId)
+                }
+            }
         }
 
         @Deprecated("Deprecated by Android")
         override fun onError(utteranceId: String) {
             runOnOwner {
                 if (utteranceId == currentUtteranceId) {
-                    recoverEngine("The text-to-speech engine failed while speaking.")
+                    if (utteranceId == remoteUtteranceId) fail("The selected voice could not render PC audio.")
+                    else recoverEngine("The text-to-speech engine failed while speaking.")
                 }
             }
         }
@@ -947,7 +1016,8 @@ internal object TtsPlaybackStore {
         override fun onError(utteranceId: String, errorCode: Int) {
             runOnOwner {
                 if (utteranceId == currentUtteranceId) {
-                    recoverEngine("The text-to-speech engine failed with error code $errorCode.")
+                    if (utteranceId == remoteUtteranceId) fail("The selected voice could not render PC audio.")
+                    else recoverEngine("The text-to-speech engine failed with error code $errorCode.")
                 }
             }
         }

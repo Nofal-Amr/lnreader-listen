@@ -1,0 +1,29 @@
+name: Vonkai Connect Windows
+on:
+  push:
+    branches: [draft/vonkai-connect]
+    paths: ['connect/**', '.github/workflows/vonkai-connect-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet publish connect/VonkaiConnect.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bundle
+      - name: Protocol tests
+        shell: pwsh
+        run: |
+          $p = Start-Process bundle/Vonkai-Connect.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Protocol tests failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vonkai-Connect-0.1-Windows-x64
+          path: bundle/Vonkai-Connect.exe
+          if-no-files-found: error
+          retention-days: 14

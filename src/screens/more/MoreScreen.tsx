@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ScrollView } from 'react-native';
+import { NativeModules, ScrollView } from 'react-native';
 import { getString } from '@i18n/translations';
 
 import { List, SafeAreaView, SwitchItem } from '@components';
@@ -71,6 +71,13 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
             theme={theme}
           />
           <List.Divider theme={theme} />
+          <List.Item
+            title="Vonkai Connect"
+            description="Listen on your PC"
+            icon="monitor"
+            onPress={() => NativeModules.VonkaiConnect?.open()}
+            theme={theme}
+          />
           <List.Item
             title={'Task Queue'}
             description={taskCount > 0 ? taskCount + ' remaining' : ''}
