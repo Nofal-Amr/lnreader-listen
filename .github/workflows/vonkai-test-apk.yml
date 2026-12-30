@@ -50,3 +50,11 @@ jobs:
           path: android/app/build/outputs/apk/preRelease/app-preRelease.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Preserve R8 mapping for native crash reports
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vonkai-2.1.5-mapping-${{ github.run_number }}
+          path: android/app/build/outputs/mapping/preRelease/mapping.txt
+          if-no-files-found: warn
+          retention-days: 30
