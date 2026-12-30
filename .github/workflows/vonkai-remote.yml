@@ -1,0 +1,43 @@
+name: Vonkai Remote Player Windows
+on:
+  push:
+    branches: [draft/vonkai-remote-player]
+    paths: ['remote/**', '.github/workflows/vonkai-remote.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile lightweight WinForms executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path bundle
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ /out:bundle/Vonkai-Remote.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll remote/Remote.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          $p = Start-Process bundle/Vonkai-Remote.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Routing safeguards test failed' }
+      - name: Fetch and verify official scrcpy
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-win64-v5.2.zip'
+          Invoke-WebRequest -Uri $url -OutFile scrcpy.zip
+          $sha = (Get-FileHash scrcpy.zip -Algorithm SHA256).Hash.ToLower()
+          if ($sha -ne 'f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa') { throw 'scrcpy checksum mismatch' }
+          Expand-Archive scrcpy.zip -DestinationPath unpack
+          $root = Get-ChildItem unpack -Directory | Select-Object -First 1
+          Move-Item $root.FullName bundle/scrcpy
+          if (!(Test-Path bundle/scrcpy/adb.exe) -or !(Test-Path bundle/scrcpy/scrcpy.exe)) { throw 'Missing native tools' }
+          & bundle/scrcpy/scrcpy.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'scrcpy version smoke test failed' }
+          Copy-Item remote/README.txt bundle/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vonkai-Remote-0.1-Windows-x64
+          path: bundle/
+          if-no-files-found: error
+          retention-days: 30
